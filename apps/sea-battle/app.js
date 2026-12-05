@@ -56,6 +56,7 @@
     nextShipId: 1,
     player: null,
     enemy: null,
+    turn: 'player',
     match: { playerShots: 0, playerHits: 0, playerSunk: 0, aiShots: 0, aiHits: 0, aiSunk: 0 },
     profile: loadProfile(),
     aiTimer: null,
@@ -298,7 +299,7 @@
         } else {
           // Enemy ships stay hidden, but their cells must still accept a shot.
           const targetable = cell.state === 'water' || cell.state === 'ship';
-          const canShoot = state.phase === 'battle' && !state.aiThinking && !state.playerCooldown && targetable;
+          const canShoot = state.phase === 'battle' && state.turn === 'player' && !state.aiThinking && !state.playerCooldown && targetable;
           button.disabled = !canShoot;
           if (canShoot) button.addEventListener('click', onEnemyCellClick);
         }
@@ -358,6 +359,7 @@
     renderBoard(els.playerBoard, state.player, true);
     renderBoard(els.enemyBoard, state.enemy, false);
     const enemyBoardLocked = state.playerCooldown || state.aiThinking;
+    els.enemyBoard.classList.toggle('is-locked', enemyBoardLocked);
     els.enemyBoard.setAttribute('aria-busy', String(enemyBoardLocked));
     renderFleetGroup(els.playerFleet, state.player.ships, 'Твой флот', state.phase === 'choice' || state.phase === 'setup');
     renderFleetGroup(els.enemyFleet, state.enemy.ships, 'Флот противника');
@@ -376,12 +378,12 @@
     } else if (state.phase === 'setup') {
       els.playerBoardHint.textContent = 'Кликни по клетке, чтобы поставить корабль';
       els.enemyBoardHint.textContent = 'Сначала расставь флот';
-    } else if (state.phase === 'battle' && state.aiThinking) {
+    } else if (state.phase === 'battle' && state.turn === 'ai') {
       els.playerBoardHint.textContent = 'Компьютер выбирает цель…';
       els.enemyBoardHint.textContent = 'Ход компьютера';
     } else if (state.phase === 'battle' && state.playerCooldown) {
-      els.playerBoardHint.textContent = 'Подожди ответа компьютера';
-      els.enemyBoardHint.textContent = 'Поле временно недоступно';
+      els.playerBoardHint.textContent = 'Твой ход — подожди окончания паузы';
+      els.enemyBoardHint.textContent = 'Следующий выстрел через 2 секунды';
     } else if (state.phase === 'battle') {
       els.playerBoardHint.textContent = 'Здесь виден твой флот и выстрелы компьютера';
       els.enemyBoardHint.textContent = 'Твой ход — выбери клетку';
@@ -467,6 +469,7 @@
   function beginBattle() {
     if (state.phase === 'over') return;
     state.phase = 'battle';
+    state.turn = 'player';
     state.aiThinking = false;
     state.playerCooldown = false;
     renderAll();
@@ -482,6 +485,7 @@
     state.orientation = 'H';
     state.selectedSize = 4;
     state.nextShipId = 1;
+    state.turn = 'player';
     state.aiThinking = false;
     state.playerCooldown = false;
     state.player = makeBoard();
@@ -563,7 +567,7 @@
   }
 
   function onEnemyCellClick(event) {
-    if (state.phase !== 'battle' || state.aiThinking || state.playerCooldown) return;
+    if (state.phase !== 'battle' || state.turn !== 'player' || state.aiThinking || state.playerCooldown) return;
     const row = Number(event.currentTarget.dataset.row);
     const col = Number(event.currentTarget.dataset.col);
     const result = shoot('player', state.enemy, row, col);
@@ -571,19 +575,23 @@
     playShotResult(result);
     const coord = `${LETTERS[col]}${row + 1}`;
     if (isAllSunk(state.enemy)) { renderAll(); finishGame('player'); return; }
-    state.aiThinking = true;
+    const playerKeepsTurn = result !== 'miss';
+    state.turn = playerKeepsTurn ? 'player' : 'ai';
+    state.aiThinking = !playerKeepsTurn;
     state.playerCooldown = true;
     renderAll();
-    setStatus(result === 'miss' ? `${coord}: мимо. Компьютер ответит через секунду.`
-      : result === 'sunk' ? `${coord}: корабль потоплен! Компьютер ответит через секунду.`
-      : `${coord}: попадание! Компьютер ответит через секунду.`);
-    state.aiTimer = window.setTimeout(aiTurn, 1000);
+    setStatus(playerKeepsTurn
+      ? result === 'sunk'
+        ? `${coord}: корабль потоплен! Ход остаётся за тобой. Следующий выстрел через 2 секунды.`
+        : `${coord}: попадание! Ход остаётся за тобой. Следующий выстрел через 2 секунды.`
+      : `${coord}: мимо. Компьютер ответит через секунду.`);
+    if (!playerKeepsTurn) state.aiTimer = window.setTimeout(aiTurn, 1000);
     state.cooldownTimer = window.setTimeout(() => {
       state.cooldownTimer = null;
       if (state.phase !== 'battle') return;
       state.playerCooldown = false;
       renderAll();
-      if (!state.aiThinking) setStatus('Твой ход — выбери клетку поля противника.');
+      if (state.turn === 'player' && !state.aiThinking) setStatus('Твой ход — выбери клетку поля противника.');
     }, 2000);
   }
 
@@ -713,6 +721,7 @@
 
   function aiTurn() {
     if (state.phase !== 'battle') return;
+    state.aiTimer = null;
     const target = chooseAiCell();
     if (!target) { finishGame('player'); return; }
     const [row, col] = target;
@@ -720,13 +729,18 @@
     if (!result) return;
     playShotResult(result);
     if (isAllSunk(state.player)) { finishGame('ai'); return; }
-    state.aiThinking = false;
+    const aiKeepsTurn = result !== 'miss';
+    state.turn = aiKeepsTurn ? 'ai' : 'player';
+    state.aiThinking = aiKeepsTurn;
     renderAll();
-    setStatus(result === 'miss'
-      ? `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход через секунду.`
-      : result === 'sunk'
-        ? `Компьютер потопил корабль в ${LETTERS[col]}${row + 1}. Твой ход через секунду.`
-        : `Компьютер попал в ${LETTERS[col]}${row + 1}. Твой ход через секунду.`);
+    setStatus(aiKeepsTurn
+      ? result === 'sunk'
+        ? `Компьютер потопил корабль в ${LETTERS[col]}${row + 1} и продолжает ход. Следующий выстрел через секунду.`
+        : `Компьютер попал в ${LETTERS[col]}${row + 1} и продолжает ход. Следующий выстрел через секунду.`
+      : state.playerCooldown
+        ? `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход после паузы.`
+        : `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход.`);
+    if (aiKeepsTurn) state.aiTimer = window.setTimeout(aiTurn, 1000);
   }
 
   els.manualStart.addEventListener('click', beginManualSetup);

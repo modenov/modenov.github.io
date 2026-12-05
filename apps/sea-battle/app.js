@@ -255,6 +255,7 @@
     if (cell.state === 'hit') return `${coord}, попадание`;
     if (cell.state === 'sunk') return `${coord}, потопленный корабль`;
     if (isPlayer && cell.shipId !== null) return `${coord}, корабль`;
+    if (!isPlayer && cell.state === 'ship') return `${coord}, неразведанная клетка`;
     return `${coord}, море`;
   }
 
@@ -289,7 +290,9 @@
           button.disabled = !setupReady;
           if (setupReady) button.addEventListener('click', onPlayerCellClick);
         } else {
-          const canShoot = state.phase === 'battle' && !state.aiThinking && cell.state === 'water';
+          // Enemy ships stay hidden, but their cells must still accept a shot.
+          const targetable = cell.state === 'water' || cell.state === 'ship';
+          const canShoot = state.phase === 'battle' && !state.aiThinking && targetable;
           button.disabled = !canShoot;
           if (canShoot) button.addEventListener('click', onEnemyCellClick);
         }
@@ -641,7 +644,19 @@
   }
 
   function chooseAiCell() {
-    const board = state.player;
+    // Hide unhit player ships from the targeting algorithm. The AI knows only
+    // its misses, hits, sunk ships, and the fleet sizes that remain.
+    const board = {
+      grid: state.player.grid.map((row) => row.map((cell) => ({
+        state: cell.state === 'ship' ? 'water' : cell.state,
+        shipId: null,
+      }))),
+      ships: state.player.ships.map((ship) => ({
+        size: ship.size,
+        sunk: ship.sunk,
+        cells: ship.sunk ? ship.cells : [],
+      })),
+    };
     const clusters = findHitClusters(board);
     const density = calculateDensity(board);
     let pool = targetCandidates(board, clusters);

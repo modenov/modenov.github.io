@@ -158,6 +158,18 @@
     <p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p>
   </footer>
 
+  <dialog id="resultDialog" class="result-dialog" aria-labelledby="resultMessage">
+    <form method="dialog" class="result-dialog-content">
+      <p class="eyebrow">Партия завершена</p>
+      <h2 id="resultMessage">Хочешь реванш?</h2>
+      <p id="resultDetails" class="result-details"></p>
+      <div class="result-actions">
+        <button class="game-button primary" type="submit" value="yes">Да, сыграть ещё</button>
+        <button class="game-button" type="submit" value="no">Нет</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/js/site.js" defer></script>
   <script src="app.js" defer></script>
   <script src="/js/analytics.js" defer></script>

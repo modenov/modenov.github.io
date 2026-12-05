@@ -21,6 +21,7 @@
     leader: $('#leaderStatus'), playerFleet: $('#playerFleet'), enemyFleet: $('#enemyFleet'),
     wins: $('#winsStat'), losses: $('#lossesStat'), games: $('#gamesStat'), best: $('#bestStat'),
     learning: $('#learningStatus'), resetStats: $('#resetStats'),
+    resultDialog: $('#resultDialog'), resultMessage: $('#resultMessage'), resultDetails: $('#resultDetails'),
   };
 
   const defaultProfile = () => ({
@@ -58,6 +59,10 @@
     match: { playerShots: 0, playerHits: 0, playerSunk: 0, aiShots: 0, aiHits: 0, aiSunk: 0 },
     profile: loadProfile(),
     aiTimer: null,
+    cooldownTimer: null,
+    finalSoundTimer: null,
+    aiThinking: false,
+    playerCooldown: false,
     soundOn: true,
   };
 
@@ -97,16 +102,40 @@
     miss: createAudio('sounds/cannon_miss_1.ogg'),
     hit: createAudio('sounds/cannon_hit_ship_short.ogg'),
     sunk: createAudio('sounds/ship_destroyed_short.ogg'),
+    defeat: createAudio('sounds/defeat.ogg'),
+    victory: createAudio('sounds/victory.ogg'),
   };
-  function playSound(name) {
+  let soundReadyAt = 0;
+  function playSound(name, cutoffMs = null) {
     if (!state.soundOn || !sounds[name]) return;
     const audio = sounds[name].cloneNode();
-    audio.volume = name === 'sunk' ? 0.38 : 0.27;
+    const volume = name === 'sunk' ? 0.38 : ['victory', 'defeat'].includes(name) ? 0.58 : 0.27;
+    audio.volume = volume;
+    if (cutoffMs !== null) {
+      const startedAt = performance.now();
+      const fadeMs = 100;
+      const fadeTimer = window.setInterval(() => {
+        const elapsed = performance.now() - startedAt;
+        if (elapsed >= cutoffMs) {
+          window.clearInterval(fadeTimer);
+          audio.pause();
+          audio.currentTime = 0;
+        } else if (elapsed >= cutoffMs - fadeMs) {
+          audio.volume = volume * (cutoffMs - elapsed) / fadeMs;
+        }
+      }, 20);
+      audio.addEventListener('ended', () => window.clearInterval(fadeTimer), { once: true });
+      audio.play().catch(() => window.clearInterval(fadeTimer));
+      return;
+    }
     audio.play().catch(() => {});
   }
   function playShotResult(result) {
-    playSound('fire');
-    window.setTimeout(() => playSound(result), 120);
+    if (!state.soundOn) return;
+    // Keep shot cues below one second so the next side's effects cannot overlap them.
+    playSound('fire', 400);
+    window.setTimeout(() => playSound(result, 400), 450);
+    soundReadyAt = Date.now() + 900;
   }
 
   function countOfSize(ships, size) {
@@ -292,7 +321,7 @@
         } else {
           // Enemy ships stay hidden, but their cells must still accept a shot.
           const targetable = cell.state === 'water' || cell.state === 'ship';
-          const canShoot = state.phase === 'battle' && !state.aiThinking && targetable;
+          const canShoot = state.phase === 'battle' && !state.aiThinking && !state.playerCooldown && targetable;
           button.disabled = !canShoot;
           if (canShoot) button.addEventListener('click', onEnemyCellClick);
         }
@@ -351,6 +380,9 @@
     renderAxes();
     renderBoard(els.playerBoard, state.player, true);
     renderBoard(els.enemyBoard, state.enemy, false);
+    const enemyBoardLocked = state.playerCooldown || state.aiThinking;
+    els.enemyBoard.classList.toggle('is-cooldown', enemyBoardLocked);
+    els.enemyBoard.setAttribute('aria-busy', String(enemyBoardLocked));
     renderFleetGroup(els.playerFleet, state.player.ships, 'Твой флот', state.phase === 'choice' || state.phase === 'setup');
     renderFleetGroup(els.enemyFleet, state.enemy.ships, 'Флот противника');
     renderStats();
@@ -371,6 +403,9 @@
     } else if (state.phase === 'battle' && state.aiThinking) {
       els.playerBoardHint.textContent = 'Компьютер выбирает цель…';
       els.enemyBoardHint.textContent = 'Ход компьютера';
+    } else if (state.phase === 'battle' && state.playerCooldown) {
+      els.playerBoardHint.textContent = 'Подожди ответа компьютера';
+      els.enemyBoardHint.textContent = 'Поле временно недоступно';
     } else if (state.phase === 'battle') {
       els.playerBoardHint.textContent = 'Здесь виден твой флот и выстрелы компьютера';
       els.enemyBoardHint.textContent = 'Твой ход — выбери клетку';
@@ -457,18 +492,22 @@
     if (state.phase === 'over') return;
     state.phase = 'battle';
     state.aiThinking = false;
+    state.playerCooldown = false;
     renderAll();
     setStatus('Расстановка завершена — твой первый ход. Нажми на клетку поля противника.');
   }
 
   function resetMatch() {
     if (state.aiTimer) window.clearTimeout(state.aiTimer);
+    if (state.cooldownTimer) window.clearTimeout(state.cooldownTimer);
     state.aiTimer = null;
+    state.cooldownTimer = null;
     state.phase = 'choice';
     state.orientation = 'H';
     state.selectedSize = 4;
     state.nextShipId = 1;
     state.aiThinking = false;
+    state.playerCooldown = false;
     state.player = makeBoard();
     state.enemy = createRandomFleet();
     state.match = { playerShots: 0, playerHits: 0, playerSunk: 0, aiShots: 0, aiHits: 0, aiSunk: 0 };
@@ -506,8 +545,11 @@
   function finishGame(winner) {
     if (state.phase !== 'battle') return;
     if (state.aiTimer) window.clearTimeout(state.aiTimer);
+    if (state.cooldownTimer) window.clearTimeout(state.cooldownTimer);
     state.aiTimer = null;
+    state.cooldownTimer = null;
     state.aiThinking = false;
+    state.playerCooldown = false;
     state.phase = 'over';
     if (winner === 'player') {
       state.profile.wins++;
@@ -531,27 +573,48 @@
     state.profile.recent = state.profile.recent.slice(0, 20);
     saveProfile();
     renderAll();
-    setStatus(winner === 'player'
+    const won = winner === 'player';
+    setStatus(won
       ? `Победа! Ты потопил весь флот за ${state.match.playerShots} выстрелов.`
       : `Компьютер победил за ${state.match.aiShots} выстрелов. Он запомнил расстановку для следующих партий.`);
+    els.resultMessage.textContent = won ? 'Ты победил! Взять реванш?' : 'Вы проиграли! Взять реванш?';
+    els.resultDetails.textContent = won
+      ? `Ты потопил весь флот за ${state.match.playerShots} выстрелов.`
+      : `Компьютер победил за ${state.match.aiShots} выстрелов.`;
+    els.resultDialog.returnValue = 'no';
+    if (state.soundOn) {
+      const delay = Math.max(0, soundReadyAt - Date.now());
+      state.finalSoundTimer = window.setTimeout(() => {
+        state.finalSoundTimer = null;
+        playSound(won ? 'victory' : 'defeat');
+      }, delay);
+    }
+    els.resultDialog.showModal();
   }
 
   function onEnemyCellClick(event) {
-    if (state.phase !== 'battle' || state.aiThinking) return;
+    if (state.phase !== 'battle' || state.aiThinking || state.playerCooldown) return;
     const row = Number(event.currentTarget.dataset.row);
     const col = Number(event.currentTarget.dataset.col);
     const result = shoot('player', state.enemy, row, col);
     if (!result) return;
     playShotResult(result);
-    renderAll();
     const coord = `${LETTERS[col]}${row + 1}`;
-    setStatus(result === 'miss' ? `${coord}: мимо. Теперь ходит компьютер.`
-      : result === 'sunk' ? `${coord}: корабль потоплен! Теперь ходит компьютер.`
-      : `${coord}: попадание! Теперь ходит компьютер.`);
-    if (isAllSunk(state.enemy)) { finishGame('player'); return; }
+    if (isAllSunk(state.enemy)) { renderAll(); finishGame('player'); return; }
     state.aiThinking = true;
+    state.playerCooldown = true;
     renderAll();
-    state.aiTimer = window.setTimeout(aiTurn, 600);
+    setStatus(result === 'miss' ? `${coord}: мимо. Компьютер ответит через секунду.`
+      : result === 'sunk' ? `${coord}: корабль потоплен! Компьютер ответит через секунду.`
+      : `${coord}: попадание! Компьютер ответит через секунду.`);
+    state.aiTimer = window.setTimeout(aiTurn, 1000);
+    state.cooldownTimer = window.setTimeout(() => {
+      state.cooldownTimer = null;
+      if (state.phase !== 'battle') return;
+      state.playerCooldown = false;
+      renderAll();
+      if (!state.aiThinking) setStatus('Твой ход — выбери клетку поля противника.');
+    }, 2000);
   }
 
   function findHitClusters(board) {
@@ -686,13 +749,14 @@
     const result = shoot('ai', state.player, row, col);
     if (!result) return;
     playShotResult(result);
-    renderAll();
-    setStatus(result === 'miss' ? `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход.`
-      : result === 'sunk' ? `Компьютер потопил корабль в ${LETTERS[col]}${row + 1}. Твой ход.`
-      : `Компьютер попал в ${LETTERS[col]}${row + 1}. Твой ход.`);
     if (isAllSunk(state.player)) { finishGame('ai'); return; }
     state.aiThinking = false;
     renderAll();
+    setStatus(result === 'miss'
+      ? `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход через секунду.`
+      : result === 'sunk'
+        ? `Компьютер потопил корабль в ${LETTERS[col]}${row + 1}. Твой ход через секунду.`
+        : `Компьютер попал в ${LETTERS[col]}${row + 1}. Твой ход через секунду.`);
   }
 
   els.manualStart.addEventListener('click', beginManualSetup);
@@ -715,13 +779,16 @@
   });
   els.playerBoard.addEventListener('pointerleave', () => renderPlacementPreview());
   els.playAgain.addEventListener('click', resetMatch);
+  els.resultDialog.addEventListener('close', () => {
+    if (els.resultDialog.returnValue === 'yes') resetMatch();
+  });
 
   state.soundOn = getStored(SOUND_KEY, '1') !== '0';
   els.sound.checked = state.soundOn;
   els.sound.addEventListener('change', () => {
     state.soundOn = els.sound.checked;
     try { localStorage.setItem(SOUND_KEY, state.soundOn ? '1' : '0'); } catch {}
-    if (state.soundOn) playSound('fire');
+    if (state.soundOn) playSound('fire', 400);
   });
   els.resetStats.addEventListener('click', () => {
     if (!window.confirm('Сбросить сохранённые результаты и тактическую память компьютера в этом браузере?')) return;

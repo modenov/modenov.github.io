@@ -95,6 +95,11 @@ html[data-theme="dark"] body :is(.card, .panel, .converter-card, .info-section, 
   color: var(--site-fg);
   border-color: var(--site-border);
 }
+html[data-theme="dark"] body .links li {
+  background-color: var(--site-surface);
+  color: var(--site-fg);
+  border-color: var(--site-border);
+}
 html[data-theme="dark"] body :is(p, li, label, small, .muted, .subtitle, .lead, .description, .help, .hint, .footer) { color: var(--site-muted); }
 html[data-theme="dark"] body :is(h1, h2, h3, h4, h5, h6, strong, legend) { color: var(--site-fg); }
 
@@ -128,6 +133,7 @@ html[data-theme="dark"] body :is(h1, h2, h3, h4, h5, h6, strong, legend) { color
   margin: 32px auto 16px;
   padding: 18px 0 8px;
   border-top: 1px solid var(--site-border);
+  background-color: var(--site-bg) !important;
   color: var(--site-muted);
   font: 400 14px/1.6 "Roboto", system-ui, sans-serif;
   text-align: center;

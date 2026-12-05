@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="author" content="Владимир Моденов" />
+
   <meta name="description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью." />
   <meta name="keywords" content="морской бой, игра, sea battle, battleship, Владимир Моденов, минимализм, тёмная тема" />
-  <link rel="canonical" href="https://modenov.github.io/apps/sea-battle/" />
+
   <title>Игра Морской бой Владимира Моденова</title>
 
   <!-- Roboto -->
@@ -15,7 +15,45 @@
 
   <link rel="stylesheet" href="styles.css" />
   <link rel="icon" type="image/png" href="/images/favicon.png">
-  <script src="/js/yandex_counter.js"></script>
+
+
+
+
+
+
+
+
+
+  <link rel="canonical" href="https://modenov.github.io/apps/sea-battle/">
+  <link rel="stylesheet" href="/css/site.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Игра Морской бой Владимира Моденова",
+  "description": "Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.",
+  "url": "https://modenov.github.io/apps/sea-battle/",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "author": {
+    "@type": "Person",
+    "name": "Владимир Моденов",
+    "url": "https://modenov.github.io/"
+  }
+}
+  </script>
+  <meta property="og:title" content="Игра Морской бой Владимира Моденова">
+  <meta property="og:description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://modenov.github.io/apps/sea-battle/">
+  <meta property="og:image" content="https://modenov.github.io/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Игра Морской бой Владимира Моденова">
+  <meta name="twitter:description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.">
+  <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
   <!--
@@ -77,10 +115,7 @@
       </div>
     </section>
 
-    <footer class="footer">
-      <div>© <span id="year"></span>, Морской бой Моденова. Почта для связи: <a href="mailto:vmodenov@gmail.com">vmodenov@gmail.com</a></div>
-      <div class="small">Проект: минималистичная реализация классического «Морского боя».</div>
-    </footer>
+    <footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
   </div>
 
   <!-- Модал с правилами -->
@@ -122,7 +157,8 @@
 
   <script src="app.js"></script>
 
-  <noscript><div><img src="https://mc.yandex.ru/watch/104015469" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
 
+<script src="/js/site.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
 </body>
 </html>

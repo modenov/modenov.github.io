@@ -1,7 +1,7 @@
-# Modenov — GitHub pages playground site
+# Vladimir Modenov Site
 
-My official website repository that I use for my experiments and lab tests. It is hosted on GitHub Pages.
+Музыкант из Смоленска, создатель лейбла Lost Tapes, автор блога «А минусочек-то не мой». Пишу музыку под никами Tatuuma, Modenov и Вова и авокадо. Люблю фотографировать. Вайбкожу небольшие приложения, сервисы и игры для себя и друзей. 
 
-Site address: https://modenov.github.io/
+Адрес сайта: https://modenov.github.io
 
-(c) 2023-2025. All right reserved.
+(c) 2023-2026. Все права на проекты, идеи, тексты и код защищены.

@@ -5,17 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Конвертер тенге в рубли для геймеров Steam в России. Поможет понять, сколько нужно положить рублей в кошелёк Steam для покупки игр за казахские тенге.">
     <meta name="keywords" content="Steam, тенге, рубли, конвертер, геймеры, Россия, Казахстан, игры, кошелёк">
-    <meta name="author" content="Владимир Моденов">
-    <meta property="og:title" content="Конвертер тенге в рубли для геймеров Steam">
-    <meta property="og:description" content="Конвертер для геймеров Steam в России, помогающий определить сколько нужно положить рублей для покупки игр за казахские тенге.">
-    <meta property="og:url" content="https://modenov.github.io/apps/tenge-to-rubles/">
-    <meta property="og:type" content="website">
+
+
+
+
+
     <title>Конвертер тенге в рубли для геймеров Steam</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
     <link rel="icon" type="image/x-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>₸</text></svg>">
+
+
+
+
+
+
+
+
+
+  <link rel="canonical" href="https://modenov.github.io/apps/tenge-to-rubles/">
+  <link rel="stylesheet" href="/css/site.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Конвертер тенге в рубли для геймеров Steam",
+  "description": "Конвертер тенге в рубли для геймеров Steam в России. Поможет понять, сколько нужно положить рублей в кошелёк Steam для покупки игр за казахские тенге.",
+  "url": "https://modenov.github.io/apps/tenge-to-rubles/",
+  "applicationCategory": "BrowserApplication",
+  "operatingSystem": "Any",
+  "author": {
+    "@type": "Person",
+    "name": "Владимир Моденов",
+    "url": "https://modenov.github.io/"
+  }
+}
+  </script>
+  <meta property="og:title" content="Конвертер тенге в рубли для геймеров Steam">
+  <meta property="og:description" content="Конвертер тенге в рубли для геймеров Steam в России. Поможет понять, сколько нужно положить рублей в кошелёк Steam для покупки игр за казахские тенге.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://modenov.github.io/apps/tenge-to-rubles/">
+  <meta property="og:image" content="https://modenov.github.io/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Конвертер тенге в рубли для геймеров Steam">
+  <meta name="twitter:description" content="Конвертер тенге в рубли для геймеров Steam в России. Поможет понять, сколько нужно положить рублей в кошелёк Steam для покупки игр за казахские тенге.">
+  <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
     <div class="container">
@@ -101,23 +140,22 @@
                         <li>Добавляется 100 ₽ для учёта возможной комиссии Steam</li>
                         <li>Вы получаете итоговую сумму, с которой придётся расстаться</li>
                     </ol>
-                    <p class="disclaimer">Внимание: Курс валют обновляется ежедневно. Фактическая сумма может незначительно отличаться из-за колебаний курса и изменения комиссий.</p>
+                    <p class="disclaimer">Курс справочный, он может обновляться с задержкой. Итоговая сумма зависит от актуального курса и условий выбранного способа пополнения.</p>
                 </div>
             </div>
 
             <div class="update-info">
-                <p>Курс обновлён: <span id="update-date">Сегодня</span></p>
+                <p>Курс справочно обновлён: <span id="update-date">загрузка…</span>. Источник: <a href="https://www.exchangerate-api.com/docs/free" target="_blank" rel="noopener noreferrer">ExchangeRate-API</a>.</p>
                 <button id="update-rate" class="update-btn">Обновить курс</button>
             </div>
         </main>
 
-        <footer class="footer">
-            <p>Создано <a href="https://modenov.github.io" target="_blank">Владимиром Моденовым</a> для геймеров в России</p>
-            <p>Курс валют предоставлен Центральным банком Казахстана и Центральным банком России</p>
-            <p class="copyright">© 2023 Конвертер тенге в рубли для Steam</p>
-        </footer>
+        <footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
     </div>
 
     <script src="script.js"></script>
+
+<script src="/js/site.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
 </body>
 </html>

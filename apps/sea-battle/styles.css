@@ -260,8 +260,8 @@ h1 {
 .footer .small { font-size: 12px; opacity: .9; }
 
 /* Modal (кастомная реализация) */
-.modal { 
-  position: fixed; inset: 0; display: none; 
+.modal {
+  position: fixed; inset: 0; display: none;
 }
 .modal[aria-hidden="false"] { display: block; }
 .modal__backdrop {

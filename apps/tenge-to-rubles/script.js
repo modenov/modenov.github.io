@@ -10,13 +10,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const exchangeRateElement = document.getElementById('exchange-rate');
     const updateDateElement = document.getElementById('update-date');
     const updateRateBtn = document.getElementById('update-rate');
-    const themeToggle = document.getElementById('theme-toggle');
-    const themeStatus = document.getElementById('theme-status');
 
     // Переменные для данных
-    let exchangeRate = 0.1523; // Правильный курс: 1 KZT = 0.1523 RUB
-    let isDarkTheme = false;
-    let themeOverride = null; // null - авто, 'light' или 'dark' - ручное управление
+    const FALLBACK_RATE = 0.1523;
+    let exchangeRate = FALLBACK_RATE;
 
     // Инициализация приложения
     initApp();
@@ -38,14 +35,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         updateRateBtn.addEventListener('click', loadExchangeRate);
-        themeToggle.addEventListener('click', toggleTheme);
-
-        // Проверка системной темы
-        checkSystemTheme();
-
-        // Установка периодической проверки темы (каждую минуту)
-        setInterval(checkSystemTheme, 60000);
-
         // Установка обработчиков для подсказок
         initTooltips();
 
@@ -55,47 +44,50 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Функция загрузки курса валют
     async function loadExchangeRate() {
+        const originalButtonText = updateRateBtn.textContent;
         try {
             exchangeRateElement.textContent = 'загружается...';
             updateRateBtn.disabled = true;
             updateRateBtn.textContent = 'Загрузка...';
-
-            // Имитация загрузки актуального курса
-            // В реальном приложении здесь был бы запрос к API, например:
-            // https://api.exchangerate-api.com/v4/latest/KZT
-            // или к API Центрального банка
-
-            // Используем корректный курс как fallback
-            const currentRate = 0.1523; // 1 KZT = 0.1523 RUB
-
-            // Имитация задержки сети
-            await new Promise(resolve => setTimeout(resolve, 800));
-
-            exchangeRate = currentRate;
-            exchangeRateElement.textContent = `1 ₸ = ${exchangeRate.toFixed(4)} ₽`;
-            updateRateBtn.disabled = false;
-            updateRateBtn.textContent = 'Обновить курс';
-            updateDateElement.textContent = getCurrentDate();
-
-            // Если уже введено значение, пересчитываем
-            if (tengeInput.value) {
-                handleConvert();
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10000);
+            let response;
+            try {
+                response = await fetch('https://open.er-api.com/v6/latest/KZT', { cache: 'no-store', signal: controller.signal });
+            } finally {
+                clearTimeout(timeout);
             }
-
-            // Покажем уведомление об успешном обновлении
-            showNotification('Курс обновлен успешно', 'success');
-
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            const currentRate = Number(data?.rates?.RUB);
+            if (data?.result !== 'success' || !Number.isFinite(currentRate) || currentRate <= 0) {
+                throw new Error('В ответе API нет корректного курса KZT/RUB');
+            }
+            exchangeRate = currentRate;
+            const rateDate = data.time_last_update_utc ? new Date(data.time_last_update_utc) : new Date();
+            try { localStorage.setItem('tengeRublesRate', JSON.stringify({ rate: currentRate, date: rateDate.toISOString() })); } catch {}
+            exchangeRateElement.textContent = `1 ₸ = ${exchangeRate.toFixed(4)} ₽`;
+            updateDateElement.textContent = rateDate.toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+            if (tengeInput.value) handleConvert();
+            showNotification('Курс обновлён.', 'success');
         } catch (error) {
             console.error('Ошибка загрузки курса:', error);
-            exchangeRateElement.textContent = 'ошибка загрузки';
+            let cached = null;
+            try { cached = JSON.parse(localStorage.getItem('tengeRublesRate') || 'null'); } catch {}
+            if (Number.isFinite(Number(cached?.rate)) && Number(cached.rate) > 0) {
+                exchangeRate = Number(cached.rate);
+                exchangeRateElement.textContent = `1 ₸ = ${exchangeRate.toFixed(4)} ₽ (сохранённый курс)`;
+                updateDateElement.textContent = cached.date ? new Date(cached.date).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }) : 'дата неизвестна';
+                showNotification('Нет связи с источником. Используется сохранённый курс.', 'warning');
+            } else {
+                exchangeRate = FALLBACK_RATE;
+                exchangeRateElement.textContent = `1 ₸ = ${exchangeRate.toFixed(4)} ₽ (оценочный курс)`;
+                updateDateElement.textContent = 'нет данных';
+                showNotification('Нет связи с источником. Показан оценочный курс; проверьте его перед использованием.', 'warning');
+            }
+        } finally {
             updateRateBtn.disabled = false;
-            updateRateBtn.textContent = 'Повторить';
-
-            // Используем fallback курс
-            exchangeRate = 0.1523;
-            exchangeRateElement.textContent = `1 ₸ = ${exchangeRate.toFixed(4)} ₽ (кешированный)`;
-
-            showNotification('Не удалось загрузить актуальный курс. Используется сохраненный.', 'warning');
+            updateRateBtn.textContent = originalButtonText;
         }
     }
 
@@ -104,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const tengeValue = parseFloat(tengeInput.value);
 
         // Проверка ввода
-        if (!tengeValue || tengeValue <= 0) {
+        if (!Number.isFinite(tengeValue) || tengeValue <= 0) {
             showNotification('Введите корректную сумму в тенге', 'error');
             return;
         }
@@ -156,67 +148,10 @@ document.addEventListener('DOMContentLoaded', function() {
             hour: '2-digit',
             minute: '2-digit'
         };
-        return now.toLocaleDateString('ru-RU', options);
+        return now.toLocaleString('ru-RU', options);
     }
 
-    // Функция проверки системной темы
-    function checkSystemTheme() {
-        // Если пользователь вручную переключил тему, не меняем автоматически
-        if (themeOverride !== null) return;
-
-        const currentHour = new Date().getHours();
-        const isNight = currentHour >= 20 || currentHour < 6; // с 20:00 до 6:00
-
-        if (isNight && !isDarkTheme) {
-            enableDarkTheme();
-        } else if (!isNight && isDarkTheme) {
-            enableLightTheme();
-        }
-    }
-
-    // Функция переключения темы
-    function toggleTheme() {
-        if (themeOverride === 'dark') {
-            // Переключаем на светлую
-            enableLightTheme();
-            themeOverride = 'light';
-        } else {
-            // Переключаем на темную
-            enableDarkTheme();
-            themeOverride = 'dark';
-        }
-
-        // Если пользователь вручно переключил, отключаем автоопределение
-        updateThemeStatus();
-    }
-
-    // Включение темной темы
-    function enableDarkTheme() {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        isDarkTheme = true;
-        updateThemeStatus();
-    }
-
-    // Включение светлой темы
-    function enableLightTheme() {
-        document.documentElement.removeAttribute('data-theme');
-        isDarkTheme = false;
-        updateThemeStatus();
-    }
-
-    // Обновление статуса темы
-    function updateThemeStatus() {
-        if (themeOverride === null) {
-            themeStatus.textContent = `Тёмная тема: авто (${isDarkTheme ? 'ночь' : 'день'})`;
-            themeToggle.innerHTML = '<span class="theme-icon">🌓</span>';
-        } else if (themeOverride === 'dark') {
-            themeStatus.textContent = 'Тёмная тема: включена';
-            themeToggle.innerHTML = '<span class="theme-icon">☀️</span>';
-        } else {
-            themeStatus.textContent = 'Тёмная тема: выключена';
-            themeToggle.innerHTML = '<span class="theme-icon">🌙</span>';
-        }
-    }
+    // Общую тему страницы переключает /js/site.js.
 
     // Функция отображения уведомлений
     function showNotification(message, type = 'info') {

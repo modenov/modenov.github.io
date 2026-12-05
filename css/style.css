@@ -27,12 +27,12 @@ a:hover {
 	text-decoration: underline;
 }
 #content {
-	max-width: 512px;
+	max-width: 760px;
 	margin: 0 auto;
-	padding: 64px 32px;
+	padding: 72px 28px 32px;
 }
 .section {
-	margin-bottom: 64px;
+	margin-bottom: 48px;
 }
 .section:last-of-type {
 	border-bottom: 0;
@@ -51,9 +51,10 @@ h1 {
 	margin-bottom: 8px;
 }
 h2 {
-	font-weight: 450;
-	font-size: 20px;
-	line-height: 24px;
+	font-weight: 600;
+	font-size: 24px;
+	line-height: 1.25;
+	margin-bottom: 18px;
 }
 .link {
 	font-size: 18px;
@@ -65,11 +66,6 @@ h2 {
 	margin-right: 0;
 	display: block;
 	margin-bottom: 16px;
-}
-h6 {
-	font-weight: 600;
-	font-size: 24px;
-	margin-bottom: 24px;
 }
 h3 {
 	font-weight: 600;
@@ -87,6 +83,20 @@ ul li {
 }
 ul li:last-of-type {
 	margin-bottom: 0;
+}
+.section > p + p { margin-top: 12px; }
+.hero { margin-bottom: 36px; }
+.tagline { color: #12877f; font-weight: 500; }
+.links li { padding: 14px 16px; border: 1px solid #dce8e6; border-radius: 14px; background: #f5f9f8; }
+.links ul { padding: 0; }
+.links li { list-style: none; }
+.links .link { margin-bottom: 12px; }
+.links .link:last-child { margin-bottom: 0; }
+@media (max-width: 600px) {
+  #content { padding: 64px 20px 24px; }
+  .section { margin-bottom: 36px; }
+  h2 { font-size: 21px; }
+  h3, .link { font-size: 17px; }
 }
 @media screen and (max-width:400px) {
     p {

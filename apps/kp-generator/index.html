@@ -3,12 +3,52 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Генератор коммерческих предложений">
-<meta name="author" content="Владимир Моденов">
-<title>KP Generator Pro v2</title>
+<meta name="description" content="Создавайте коммерческие предложения с редактируемыми блоками, таблицей товаров и расчётом итоговой суммы.">
+
+<title>Генератор коммерческих предложений — Владимир Моденов</title>
 
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+
+
+
+
+
+
+
+
+
+  <link rel="canonical" href="https://modenov.github.io/apps/kp-generator/">
+  <link rel="icon" type="image/png" href="/images/favicon.png">
+  <link rel="stylesheet" href="/css/site.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Генератор коммерческих предложений",
+  "description": "Создавайте коммерческие предложения с редактируемыми блоками, таблицей товаров и расчётом итоговой суммы.",
+  "url": "https://modenov.github.io/apps/kp-generator/",
+  "applicationCategory": "BrowserApplication",
+  "operatingSystem": "Any",
+  "author": {
+    "@type": "Person",
+    "name": "Владимир Моденов",
+    "url": "https://modenov.github.io/"
+  }
+}
+  </script>
+  <meta property="og:title" content="Генератор коммерческих предложений — Владимир Моденов">
+  <meta property="og:description" content="Создавайте коммерческие предложения с редактируемыми блоками, таблицей товаров и расчётом итоговой суммы.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://modenov.github.io/apps/kp-generator/">
+  <meta property="og:image" content="https://modenov.github.io/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Генератор коммерческих предложений — Владимир Моденов">
+  <meta name="twitter:description" content="Создавайте коммерческие предложения с редактируемыми блоками, таблицей товаров и расчётом итоговой суммы.">
+  <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
 
@@ -16,24 +56,24 @@
 <h1>Генератор КП</h1>
 
 <div class="card">
-<label>Заголовок</label>
+<label for="title">Заголовок</label>
 <textarea id="title"># Коммерческое предложение на поставку штемпельной продукции</textarea>
 
-<label>Город и дата</label>
+<label for="citydate">Город и дата</label>
 <input type="text" id="citydate">
 
-<label>Реквизиты</label>
+<label for="details">Реквизиты</label>
 <textarea id="details">- Поставщик: ИП Моденов Владимир Романович
 - Адрес поставщика: г. Смоленск, пр-кт Гагарина, дом 22, оф. 447
 - Телефон для связи: +7 (904) 364-66-21, почта: hello@smolp.ru</textarea>
 
-<label>Основной текст</label>
+<label for="text">Основной текст</label>
 <textarea id="text">Настоящим документом предлагаем рассмотреть возможность поставки следующей продукции (суммы указаны без НДС, работаем на упрощённой системе налогообложения):</textarea>
 </div>
 
 <div class="card">
 <h2>Товары</h2>
-<button onclick="addRow()">+ Добавить</button>
+<button type="button" onclick="addRow()">+ Добавить</button>
 <table id="table">
 <thead>
 <tr>
@@ -50,21 +90,27 @@
 </div>
 
 <div class="card">
-<label>Подпись</label>
+<label for="sign">Подпись</label>
 <textarea id="sign">Моденов В.Р.
 ______________________________</textarea>
 </div>
 
 <div class="card">
-<button onclick="generate()">Сгенерировать Markdown</button>
-<button onclick="copyText()">Копировать</button>
-<button onclick="clearAll()">Очистить</button>
+<button type="button" onclick="generate()">Сгенерировать Markdown</button>
+<button type="button" onclick="copyText()">Копировать</button>
+<button type="button" onclick="clearAll()">Очистить</button>
 
+<p id="copyStatus" aria-live="polite"></p>
+<label for="output">Результат в формате Markdown</label>
 <textarea id="output"></textarea>
 </div>
 
 </div>
 
 <script src="script.js"></script>
+
+<script src="/js/site.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
+<footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
 </body>
 </html>

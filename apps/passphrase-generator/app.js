@@ -35,6 +35,15 @@ generateBtn.addEventListener('click', generatePhrase);
 const HISTORY_LIMIT = 30;
 const history = [];
 
+function randomInt(maxExclusive){
+  if(!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) throw new RangeError('Invalid random range');
+  const range = 0x100000000;
+  const limit = range - (range % maxExclusive);
+  const value = new Uint32Array(1);
+  do { crypto.getRandomValues(value); } while(value[0] >= limit);
+  return value[0] % maxExclusive;
+}
+
 // Генерация
 function generatePhrase(){
   const wordsCount = clamp(Number(wordsCountInput.value) || 6, 3, 20);
@@ -57,7 +66,7 @@ function generatePhrase(){
   if(addSymbolInput.checked){
     let idx = indices.pop();
     if(idx === undefined || idx === usedIndex){
-      idx = Math.floor(Math.random() * wordsCount);
+      idx = randomInt(wordsCount);
     }
     words[idx] = words[idx] + randomSymbol();
   }
@@ -70,7 +79,7 @@ function generatePhrase(){
 }
 
 function pickWord(){
-  const w = WORDS[Math.floor(Math.random() * WORDS.length)];
+  const w = WORDS[randomInt(WORDS.length)];
   return w;
 }
 
@@ -88,8 +97,8 @@ function escapeHtml(str){
   return str.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 }
 
-function randomDigit(){ return String(Math.floor(Math.random()*10)); }
-function randomSymbol(){ return ['!','%','&','^'][Math.floor(Math.random()*4)]; }
+function randomDigit(){ return String(randomInt(10)); }
+function randomSymbol(){ return ['!','%','&','^'][randomInt(4)]; }
 function capitalize(w){ return w.charAt(0).toUpperCase() + w.slice(1); }
 function clamp(v, min, max){ return Math.min(max, Math.max(min, v)); }
 
@@ -157,7 +166,7 @@ function flash(target, msg){
 // Утилиты
 function shuffle(arr){
   for(let i = arr.length - 1; i > 0; i--){
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;

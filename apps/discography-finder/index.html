@@ -6,12 +6,12 @@
   <title>Поисковик дискографий артистов | Владимир Моденов</title>
   <meta name="description" content="Минималистичный поисковик студийных альбомов по Википедии и Discogs. Вставьте свой Discogs токен для расширенного поиска." />
   <meta name="keywords" content="дискография, студийные альбомы, поиск, музыка, Wikipedia, Discogs, Владимир Моденов" />
-  <meta name="author" content="Владимир Моденов" />
-  <meta property="og:title" content="Поисковик дискографий артистов" />
-  <meta property="og:description" content="Поиск официальных студийных альбомов артистов на Wikipedia. По желанию — ссылки на Discogs при вводе личного токена." />
-  <meta property="og:type" content="website" />
-  <meta property="og:locale" content="ru_RU" />
-  <meta name="robots" content="index,follow" />
+
+
+
+
+
+
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🎵</text></svg>">
   <link rel="icon" type="image/png" href="/images/favicon.png">
   <style>
@@ -63,6 +63,47 @@
 
     footer { text-align: center; padding: 18px; color: var(--muted); border-top: 1px solid #ececf6; background: #fafafe; }
   </style>
+
+
+
+
+
+
+
+
+  <link rel="canonical" href="https://modenov.github.io/apps/discography-finder/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Поисковик дискографий артистов | Владимир Моденов",
+  "description": "Минималистичный поисковик студийных альбомов по Википедии и Discogs. Вставьте свой Discogs токен для расширенного поиска.",
+  "url": "https://modenov.github.io/apps/discography-finder/",
+  "applicationCategory": "BrowserApplication",
+  "operatingSystem": "Any",
+  "author": {
+    "@type": "Person",
+    "name": "Владимир Моденов",
+    "url": "https://modenov.github.io/"
+  }
+}
+  </script>
+  <meta property="og:title" content="Поисковик дискографий артистов | Владимир Моденов">
+  <meta property="og:description" content="Минималистичный поисковик студийных альбомов по Википедии и Discogs. Вставьте свой Discogs токен для расширенного поиска.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://modenov.github.io/apps/discography-finder/">
+  <meta property="og:image" content="https://modenov.github.io/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Поисковик дискографий артистов | Владимир Моденов">
+  <meta name="twitter:description" content="Минималистичный поисковик студийных альбомов по Википедии и Discogs. Вставьте свой Discogs токен для расширенного поиска.">
+  <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
   <main class="container">
@@ -101,9 +142,7 @@
     </div>
   </main>
 
-  <footer>
-    Поисковик дискографий артистов Владимира Моденова © <span id="year"></span>
-  </footer>
+  <footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
 
   <script>
     // ==========================
@@ -311,7 +350,13 @@
       const box = $('#results');
       box.innerHTML = '';
       if (!albums.length) {
-        box.innerHTML = '<p class="meta">Не удалось найти раздел «Studio albums» на Wikipedia для данного запроса. Попробуйте другой вариант имени (например: "<em>' + artist + ' discography</em>").</p>';
+        const message = document.createElement('p');
+        message.className = 'meta';
+        message.append('Не удалось найти раздел «Studio albums» на Wikipedia для данного запроса. Попробуйте другой вариант имени (например: ');
+        const example = document.createElement('em');
+        example.textContent = `${artist} discography`;
+        message.append(example, ').');
+        box.appendChild(message);
         return;
       }
       // Сортировка по году, если указан
@@ -319,15 +364,41 @@
       for (const a of albums) {
         const el = document.createElement('article');
         el.className = 'album';
-        el.innerHTML = `
-          <div class="album-header">
-            <span class="album-title">${a.title}</span>
-            ${a.year ? `<span class="meta">(${a.year})</span>` : ''}
-          </div>
-          <div class="links">
-            ${a.wikiUrl ? `<a href="${a.wikiUrl}" target="_blank" rel="noopener nofollow">Wikipedia</a>` : ''}
-            ${a.discogsUrl ? `<a href="${a.discogsUrl}" target="_blank" rel="noopener nofollow">Discogs</a>` : '<span class="meta">Discogs: нет совпадений</span>'}
-          </div>`;
+        const header = document.createElement('div');
+        header.className = 'album-header';
+        const title = document.createElement('span');
+        title.className = 'album-title';
+        title.textContent = a.title;
+        header.appendChild(title);
+        if (a.year) {
+          const year = document.createElement('span');
+          year.className = 'meta';
+          year.textContent = `(${a.year})`;
+          header.appendChild(year);
+        }
+        const links = document.createElement('div');
+        links.className = 'links';
+        const addLink = (rawUrl, label, allowedHost) => {
+          if (!rawUrl) return false;
+          let url;
+          try { url = new URL(rawUrl); } catch { return false; }
+          if (url.protocol !== 'https:' || url.hostname !== allowedHost) return false;
+          const link = document.createElement('a');
+          link.href = url.href;
+          link.target = '_blank';
+          link.rel = 'noopener nofollow';
+          link.textContent = label;
+          links.appendChild(link);
+          return true;
+        };
+        addLink(a.wikiUrl, 'Wikipedia', 'en.wikipedia.org');
+        if (!addLink(a.discogsUrl, 'Discogs', 'www.discogs.com')) {
+          const missing = document.createElement('span');
+          missing.className = 'meta';
+          missing.textContent = 'Discogs: нет совпадений';
+          links.appendChild(missing);
+        }
+        el.append(header, links);
         box.appendChild(el);
       }
     }
@@ -365,7 +436,8 @@
     document.getElementById('year').textContent = new Date().getFullYear();
   </script>
 
-  <script src="/js/yandex_counter.js"></script>
-  
+
+<script src="/js/site.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
 </body>
 </html>

@@ -6,7 +6,13 @@
 (function () {
   // ====== УТИЛИТЫ ============================================================
   const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-  const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
 
   const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
   const lcm = (a, b) => Math.abs(a * b) / gcd(a, b);

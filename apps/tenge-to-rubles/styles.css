@@ -428,25 +428,25 @@ body {
     .container {
         padding: 10px;
     }
-    
+
     .converter-card {
         padding: 25px;
     }
-    
+
     .header h1 {
         font-size: 2rem;
     }
-    
+
     .action-section {
         flex-direction: column;
     }
-    
+
     .update-info {
         flex-direction: column;
         gap: 15px;
         text-align: center;
     }
-    
+
     .theme-info {
         flex-direction: column;
         gap: 15px;
@@ -457,17 +457,17 @@ body {
     .header h1 {
         font-size: 1.6rem;
     }
-    
+
     .card-header h2 {
         font-size: 1.4rem;
     }
-    
+
     .input-field {
         font-size: 1rem;
         padding: 15px;
         padding-right: 40px;
     }
-    
+
     .convert-btn, .reset-btn {
         padding: 15px;
     }

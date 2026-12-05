@@ -13,25 +13,25 @@
   <!-- Заголовок и описание для SEO -->
   <title>Владимир Моденов — визитка: мастер печатей и штампов, блогер, разработчик</title>
   <meta name="description" content="Официальная визитка Владимира Моденова: мастер по изготовлению печатей и штампов с 2013 года. Soft/Hard skills, курсы и сертификаты, контакты, ссылки на проекты." />
-  <link rel="canonical" href="https://modenov.github.io/resume/" />
-  <meta name="robots" content="index,follow" />
-  <meta name="theme-color" content="#ffffff" />
+
+
+
 
   <!-- Open Graph (превью для соцсетей) -->
-  <meta property="og:type" content="profile" />
-  <meta property="og:title" content="Владимир Моденов — визитка" />
-  <meta property="og:description" content="Мастер по изготовлению печатей и штампов. Soft/Hard skills, сертификаты и контакты." />
-  <meta property="og:url" content="https://modenov.github.io/resume/" />
+
+
+
+
   <!-- Укажите реальный путь к фото ниже -->
-  <meta property="og:image" content="https://modenov.github.io/resume/photo-1024x682.jpg" />
-  <meta property="og:image:width" content="1024" />
-  <meta property="og:image:height" content="682" />
+
+
+
 
   <!-- Twitter Card -->
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Владимир Моденов — визитка" />
-  <meta name="twitter:description" content="Мастер по изготовлению печатей и штампов. Навыки, сертификаты, контакты." />
-  <meta name="twitter:image" content="https://modenov.github.io/resume/photo-1024x682.jpg" />
+
+
+
+
 
   <!-- Структурированные данные (JSON-LD). Помогают поисковикам понять страницу. -->
   <script type="application/ld+json">
@@ -66,7 +66,6 @@
 
   <!-- Favicon/иконки (опционально замените путями на свои файлы) -->
   <link rel="icon" type="image/png" href="/images/favicon.png">
-  <script src="/js/yandex_counter.js"></script>
   <!-- Базовые стили: минимализм, белый фон, читабельная типографика -->
   <style>
     :root {
@@ -143,6 +142,29 @@
       a { color: inherit; text-decoration: underline; }
     }
   </style>
+
+
+
+
+
+
+
+
+
+  <link rel="canonical" href="https://modenov.github.io/resume/">
+  <link rel="stylesheet" href="/css/site.css">
+  <meta property="og:title" content="Владимир Моденов — визитка: мастер печатей и штампов, блогер, разработчик">
+  <meta property="og:description" content="Официальная визитка Владимира Моденова: мастер по изготовлению печатей и штампов с 2013 года. Soft/Hard skills, курсы и сертификаты, контакты, ссылки на проекты.">
+  <meta property="og:type" content="profile">
+  <meta property="og:url" content="https://modenov.github.io/resume/">
+  <meta property="og:image" content="https://modenov.github.io/images/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Владимир Моденов — визитка: мастер печатей и штампов, блогер, разработчик">
+  <meta name="twitter:description" content="Официальная визитка Владимира Моденова: мастер по изготовлению печатей и штампов с 2013 года. Soft/Hard skills, курсы и сертификаты, контакты, ссылки на проекты.">
+  <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
   <main class="wrap" itemScope itemType="https://schema.org/Person">
@@ -158,7 +180,8 @@
         width="1024" height="682"
         alt="Портрет Владимира Моденова"
         class="photo"
-        loading="lazy"
+        loading="eager"
+        fetchpriority="high"
         decoding="async"
         itemProp="image"
       />
@@ -195,7 +218,7 @@
         <li>В векторных и растровых графических пакетах: Adobe Creative Cloud, Affinity (Photo, Designer, Publisher), CorelDRAW, GIMP, Inkscape;</li>
         <li>Имеются навыки в веб-разработке, программировании на языках Delphi (Object Pascal), C#, JavaScript, Python;</li>
         <li>Имеется богатый опыт в видео- и аудиопродакшне;</li>
-        <li>Веду блоги и социальные сети — умею писать большие тексты, разбираюсь в современных медиа, маркетинге, SMM и базовом CEO-продвижении;</li>
+        <li>Веду блоги и социальные сети — умею писать большие тексты, разбираюсь в современных медиа, маркетинге, SMM и базовом SEO-продвижении;</li>
         <li>В целом привык работать с огромным количеством данных и умело ими оперировать.</li>
       </ul>
     </section>
@@ -203,7 +226,7 @@
     <section aria-labelledby="edu-title">
       <h2 id="edu-title">Курсы и сертификаты:</h2>
       <p>
-        <a href="https://modenov.github.io/sertificates/index.html" rel="noopener" target="_blank">Здесь можно посмотреть</a>
+        <a href="https://modenov.github.io/sertificates/index.html" rel="noopener" target="_blank" rel="noopener noreferrer">Здесь можно посмотреть</a>
         пройденные мной курсы, обучения и прослушанные лекции.
       </p>
     </section>
@@ -220,11 +243,10 @@
 
     <p class="meta" aria-label="Последнее обновление">Последнее обновление страницы: 3 сентября 2025 года в 22:28.</p>
 
-    <footer>
-      © Владимир Моденов. Этот сайт размещён на GitHub Pages.
-    </footer>
+    <footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
   </main>
 
-  <noscript><div><img src="https://mc.yandex.ru/watch/104015469" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+<script src="/js/site.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
 </body>
 </html>

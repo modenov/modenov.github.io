@@ -63,6 +63,16 @@ const AMBIGUOUS = new Set([
 // Сложные символы (исключаются при включённой опции)
 const COMPLEX = new Set(['"','~','`','^']);
 
+// Passwords must use the browser's cryptographic random source.
+function randomInt(maxExclusive){
+  if(!Number.isSafeInteger(maxExclusive) || maxExclusive < 1) throw new RangeError('Invalid random range');
+  const range = 0x100000000;
+  const limit = range - (range % maxExclusive);
+  const value = new Uint32Array(1);
+  do { crypto.getRandomValues(value); } while(value[0] >= limit);
+  return value[0] % maxExclusive;
+}
+
 // Сервис: фильтрация набора с учётом исключений
 function filteredSet(str){
   const out = [];
@@ -161,7 +171,7 @@ function splitLength(total, types){
   const parts = new Array(n).fill(base);
   // случайно распределяем остаток
   while(rest > 0){
-    const i = Math.floor(Math.random() * n);
+    const i = randomInt(n);
     parts[i] += 1;
     rest--;
   }
@@ -174,18 +184,18 @@ function takeRandomChar(pool, used){
     // исключаем уже использованные символы
     const filtered = pool.filter(ch => !used.has(ch));
     if(filtered.length === 0) return null;
-    const ch = filtered[Math.floor(Math.random() * filtered.length)];
+    const ch = filtered[randomInt(filtered.length)];
     used.add(ch);
     return ch;
   } else {
-    return pool[Math.floor(Math.random() * pool.length)];
+    return pool[randomInt(pool.length)];
   }
 }
 
 // Перемешивание массива (Fisher-Yates)
 function shuffle(arr){
   for(let i = arr.length - 1; i > 0; i--){
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;

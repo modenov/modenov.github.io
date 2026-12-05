@@ -1,567 +1,719 @@
-// =============================
-// Морской бой Моденова (Vanilla JS)
-// =============================
+(() => {
+  'use strict';
 
-// Константы игры
-const SIZE = 10; // размер поля 10х10
-// Флот по классике: 1x4, 2x3, 3x2, 4x1
-const FLEET_CONFIG = [4,3,3,2,2,2,1,1,1,1];
+  const SIZE = 10;
+  const LETTERS = 'ABCDEFGHIJ'.split('');
+  const FLEET = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1];
+  const FLEET_TYPES = [4, 3, 2, 1];
+  const PROFILE_KEY = 'seaBattleProfileV2';
+  const SOUND_KEY = 'seaBattleSounds';
 
-// Эмодзи для состояния клетки
-const EMOJI = {
-  water: "🟦",
-  ship: "🚢",   // показывается на поле игрока
-  miss: "⚪",
-  hit: "💥",
-  sunk: "☠️"
-};
+  const $ = (selector) => document.querySelector(selector);
+  const els = {
+    status: $('#statusText'), startChoices: $('#startChoices'), setupActions: $('#setupActions'),
+    manualStart: $('#manualStart'), autoStart: $('#autoStart'), autoDuringSetup: $('#autoDuringSetup'),
+    clearFleet: $('#clearFleet'), orientation: $('#orientationButton'), selectedShip: $('#selectedShipLabel'),
+    fleetPicker: $('#fleetPicker'), playAgain: $('#playAgain'), sound: $('#soundToggle'),
+    playerBoard: $('#playerBoard'), enemyBoard: $('#enemyBoard'), playerRows: $('#playerRows'), enemyRows: $('#enemyRows'),
+    playerColumns: $('#playerColumns'), enemyColumns: $('#enemyColumns'), playerBoardHint: $('#playerBoardHint'),
+    enemyBoardHint: $('#enemyBoardHint'), playerSunk: $('#playerSunkCount'), aiSunk: $('#aiSunkCount'),
+    playerHits: $('#playerHitCount'), aiHits: $('#aiHitCount'), playerShots: $('#playerShotCount'), aiShots: $('#aiShotCount'),
+    leader: $('#leaderStatus'), playerFleet: $('#playerFleet'), enemyFleet: $('#enemyFleet'),
+    wins: $('#winsStat'), losses: $('#lossesStat'), games: $('#gamesStat'), best: $('#bestStat'),
+    learning: $('#learningStatus'), resetStats: $('#resetStats'),
+  };
 
-// Состояние игры
-const state = {
-  phase: "setup", // "setup" | "battle" | "over"
-  turn: "player", // "player" | "ai"
-  orientation: "H", // "H"orizontal | "V"ertical
+  const defaultProfile = () => ({
+    wins: 0, losses: 0, games: 0, bestWinShots: null,
+    total: { playerShots: 0, playerHits: 0, aiShots: 0, aiHits: 0, aiSunk: 0 },
+    learning: { rounds: 0, placementHeat: Array.from({ length: SIZE }, () => Array(SIZE).fill(0)) },
+    recent: [],
+  });
 
-  player: {
-    grid: null, // матрица клеток
-    ships: [],
-  },
-  ai: {
-    grid: null,
-    ships: [],
-  },
-
-  // Настройки ИИ для баланса
-  aiSkill: {
-    // вероятность, что ИИ сделает "случайный выстрел" (чтобы не был идеальным охотником)
-    randomShotChance: 0.30,
-    // небольшая пауза для реализма
-    shotDelayMs: 550,
-  },
-
-  // Память ИИ для охоты по попаданию
-  aiMemory: {
-    targets: [], // очередь клеток-кандидатов (рядом с последним попаданием)
-    tried: new Set(), // строковые ключи "r,c" уже обстрелянных
-  }
-};
-
-// ========= УТИЛИТЫ =========
-function makeEmptyGrid() {
-  // Каждая ячейка — объект: { state: "empty"|"ship"|"hit"|"miss"|"sunk", shipId?: number }
-  return Array.from({length: SIZE}, () =>
-    Array.from({length: SIZE}, () => ({ state: "empty" }))
-  );
-}
-function cloneGrid(grid) {
-  return grid.map(row => row.map(cell => ({...cell})));
-}
-function inBounds(r, c) {
-  return r >= 0 && r < SIZE && c >= 0 && c < SIZE;
-}
-function key(r,c) { return `${r},${c}`; }
-
-function cellsAround(r, c) {
-  // Возвращает соседние 8 клеток (включая диагонали), отфильтрованные по границам.
-  const deltas = [
-    [-1,-1],[-1,0],[-1,1],
-    [ 0,-1],       [ 0,1],
-    [ 1,-1],[ 1,0],[ 1,1]
-  ];
-  return deltas.map(([dr,dc]) => [r+dr,c+dc]).filter(([rr,cc]) => inBounds(rr,cc));
-}
-
-// Проверка: можно ли поставить корабль данного размера в (r,c) с ориентацией orient, без касаний
-function canPlace(grid, r, c, size, orient) {
-  for (let i = 0; i < size; i++) {
-    const rr = r + (orient === "V" ? i : 0);
-    const cc = c + (orient === "H" ? i : 0);
-    if (!inBounds(rr,cc)) return false;
-    if (grid[rr][cc].state !== "empty") return false;
-    // Чтобы корабли не касались даже по диагонали
-    const area = [[rr,cc], ...cellsAround(rr,cc)];
-    for (const [ar, ac] of area) {
-      if (grid[ar][ac].state === "ship") return false;
+  function loadProfile() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (!saved || typeof saved !== 'object') return defaultProfile();
+      const profile = { ...defaultProfile(), ...saved };
+      profile.total = { ...defaultProfile().total, ...(saved.total || {}) };
+      profile.learning = { ...defaultProfile().learning, ...(saved.learning || {}) };
+      profile.learning.placementHeat = Array.from({ length: SIZE }, (_, r) =>
+        Array.from({ length: SIZE }, (_, c) => Number(profile.learning.placementHeat?.[r]?.[c]) || 0));
+      profile.recent = Array.isArray(saved.recent) ? saved.recent.slice(0, 20) : [];
+      for (const key of ['wins', 'losses', 'games']) profile[key] = Math.max(0, Number(profile[key]) || 0);
+      if (!Number.isFinite(profile.bestWinShots)) profile.bestWinShots = null;
+      return profile;
+    } catch {
+      return defaultProfile();
     }
   }
-  return true;
-}
 
-// Размещение корабля на сетке
-function placeShip(grid, ships, r, c, size, orient) {
-  const id = ships.length;
-  const coords = [];
-  for (let i = 0; i < size; i++) {
-    const rr = r + (orient === "V" ? i : 0);
-    const cc = c + (orient === "H" ? i : 0);
-    grid[rr][cc] = { state: "ship", shipId: id };
-    coords.push([rr,cc]);
+  const state = {
+    phase: 'choice',
+    orientation: 'H',
+    selectedSize: 4,
+    nextShipId: 1,
+    player: null,
+    enemy: null,
+    match: { playerShots: 0, playerHits: 0, playerSunk: 0, aiShots: 0, aiHits: 0, aiSunk: 0 },
+    profile: loadProfile(),
+    aiTimer: null,
+    soundOn: true,
+  };
+
+  function getStored(key, fallback) {
+    try {
+      const value = localStorage.getItem(key);
+      return value === null ? fallback : value;
+    } catch { return fallback; }
   }
-  ships.push({ id, size, coords, hits: 0, sunk: false });
-}
-
-// Случайная расстановка флота
-function randomizeFleet() {
-  const grid = makeEmptyGrid();
-  const ships = [];
-  for (const size of FLEET_CONFIG) {
-    let placed = false;
-    for (let tries = 0; tries < 2000 && !placed; tries++) {
-      const orient = Math.random() < 0.5 ? "H" : "V";
-      const r = Math.floor(Math.random() * SIZE);
-      const c = Math.floor(Math.random() * SIZE);
-      if (canPlace(grid, r, c, size, orient)) {
-        placeShip(grid, ships, r, c, size, orient);
-        placed = true;
-      }
+  function saveProfile() {
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile)); } catch {}
+  }
+  function makeBoard() {
+    return {
+      grid: Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => ({ state: 'water', shipId: null }))),
+      ships: [],
+    };
+  }
+  const inBounds = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+  const keyOf = (r, c) => `${r},${c}`;
+  const randomInt = (max) => Math.floor(Math.random() * max);
+  const shuffle = (items) => {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [items[i], items[j]] = [items[j], items[i]];
     }
-    if (!placed) {
-      // На крайний случай — перезапустить процесс (редко, но может пригодиться)
-      return randomizeFleet();
+    return items;
+  };
+
+  function createAudio(src) {
+    const audio = new Audio(src);
+    audio.preload = 'auto';
+    return audio;
+  }
+  const sounds = {
+    fire: createAudio('sounds/cannon_fire_1.ogg'),
+    miss: createAudio('sounds/cannon_miss_1.ogg'),
+    hit: createAudio('sounds/cannon_hit_ship_short.ogg'),
+    sunk: createAudio('sounds/ship_destroyed_short.ogg'),
+  };
+  function playSound(name) {
+    if (!state.soundOn || !sounds[name]) return;
+    const audio = sounds[name].cloneNode();
+    audio.volume = name === 'sunk' ? 0.38 : 0.27;
+    audio.play().catch(() => {});
+  }
+  function playShotResult(result) {
+    playSound('fire');
+    window.setTimeout(() => playSound(result), 120);
+  }
+
+  function countOfSize(ships, size) {
+    return ships.filter((ship) => ship.size === size).length;
+  }
+  function remainingOfSize(ships, size) {
+    return FLEET.filter((shipSize) => shipSize === size).length - countOfSize(ships, size);
+  }
+  function nextAvailableSize() {
+    return FLEET_TYPES.find((size) => remainingOfSize(state.player.ships, size) > 0) || null;
+  }
+
+  function canPlace(board, row, col, size, orientation) {
+    const cells = [];
+    for (let i = 0; i < size; i++) {
+      const r = row + (orientation === 'V' ? i : 0);
+      const c = col + (orientation === 'H' ? i : 0);
+      if (!inBounds(r, c) || board.grid[r][c].state !== 'water') return false;
+      cells.push([r, c]);
     }
-  }
-  return { grid, ships };
-}
-
-// Пересчитать статус корабля -> потоплен?
-function updateShipSunkStatus(board, ship) {
-  ship.hits = ship.coords.reduce((acc, [r,c]) => acc + (board.grid[r][c].state === "hit" || board.grid[r][c].state === "sunk" ? 1 : 0), 0);
-  if (!ship.sunk && ship.hits >= ship.size) {
-    ship.sunk = true;
-    // Пометить все клетки корабля как sunk
-    for (const [r,c] of ship.coords) {
-      board.grid[r][c].state = "sunk";
-    }
-    return true; // только что потопили
-  }
-  return false;
-}
-
-// Проверка полной победы (все корабли потоплены)
-function isAllSunk(ships) {
-  return ships.every(s => s.sunk);
-}
-
-// Преобразование состояния клетки в эмодзи (для отображения)
-function emojiFor(cell, revealShips=false) {
-  switch (cell.state) {
-    case "empty": return EMOJI.water;
-    case "ship": return revealShips ? EMOJI.ship : EMOJI.water;
-    case "miss": return EMOJI.miss;
-    case "hit": return EMOJI.hit;
-    case "sunk": return EMOJI.sunk;
-    default: return " ";
-  }
-}
-
-// ========= РЕНДЕРИНГ =========
-const els = {
-  playerBoard: document.getElementById("playerBoard"),
-  aiBoard: document.getElementById("aiBoard"),
-  phaseBadge: document.getElementById("phaseBadge"),
-  turnBadge: document.getElementById("turnBadge"),
-  remaining: document.getElementById("remaining"),
-  rotateBtn: document.getElementById("rotateBtn"),
-  autoPlaceBtn: document.getElementById("autoPlaceBtn"),
-  clearBtn: document.getElementById("clearBtn"),
-  startBtn: document.getElementById("startBtn"),
-  newGameBtn: document.getElementById("newGameBtn"),
-  log: document.getElementById("log"),
-  rulesBtn: document.getElementById("rulesBtn"),
-  rulesModal: document.getElementById("rulesModal"),
-  rulesClose: document.getElementById("rulesClose"),
-  rulesOk: document.getElementById("rulesOk"),
-  themeBtn: document.getElementById("themeBtn")
-};
-
-function renderBoard(boardEl, board, isPlayer=false) {
-  // Очистить
-  boardEl.innerHTML = "";
-  for (let r = 0; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      const cell = board.grid[r][c];
-      const btn = document.createElement("button");
-      btn.className = "cell";
-      btn.dataset.r = r;
-      btn.dataset.c = c;
-      btn.setAttribute("aria-label", `Клетка ${r+1}:${c+1}`);
-
-      // На поле игрока корабли всегда видны; на поле ИИ — скрыты до попадания
-      const reveal = isPlayer || (cell.state !== "ship");
-      btn.textContent = emojiFor(cell, reveal);
-
-      // События клика зависят от фазы
-      if (isPlayer) {
-        if (state.phase === "setup") {
-          btn.addEventListener("click", onPlayerCellClickSetup);
-        } else {
-          // Во время боя — клики по своему полю не нужны
-          btn.disabled = true;
-        }
-      } else {
-        // Поле ИИ: кликабельно только во время боя и только если ваш ход
-        btn.disabled = !(state.phase === "battle" && state.turn === "player");
-        if (!btn.disabled) {
-          btn.addEventListener("click", onAiCellClickBattle);
+    for (const [r, c] of cells) {
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr, cc = c + dc;
+          if (inBounds(rr, cc) && board.grid[rr][cc].shipId !== null) return false;
         }
       }
-      boardEl.appendChild(btn);
     }
-  }
-}
-
-// Обновить текст "Осталось расставить"
-function renderRemaining() {
-  if (state.phase !== "setup") {
-    els.remaining.textContent = "";
-    return;
-  }
-  const counts = countRemainingShipsToPlace();
-  const parts = [];
-  if (counts[4]) parts.push(`4‑палубный ×${counts[4]}`);
-  if (counts[3]) parts.push(`3‑палубный ×${counts[3]}`);
-  if (counts[2]) parts.push(`2‑палубный ×${counts[2]}`);
-  if (counts[1]) parts.push(`1‑палубный ×${counts[1]}`);
-  els.remaining.textContent = parts.length ? ("Осталось: " + parts.join(", ")) : "Флот готов — нажмите «Начать игру»";
-}
-
-// ========= ПОДГОТОВКА ФЛОТА ИГРОКА =========
-function currentUnplacedSize() {
-  // Возвращает следующий размер корабля, который нужно поставить (по порядку FLEET_CONFIG)
-  const placedCounts = state.player.ships.length;
-  if (placedCounts >= FLEET_CONFIG.length) return null;
-  return FLEET_CONFIG[placedCounts];
-}
-function countRemainingShipsToPlace() {
-  const remain = {...{1:0,2:0,3:0,4:0}};
-  for (const s of FLEET_CONFIG) {
-    remain[s]++;
-  }
-  for (const _ of state.player.ships) {
-    const size = FLEET_CONFIG[state.player.ships.length - (_ ? 1 : 1)]; // не используется
-  }
-  // Более корректно: посчитать уже поставленные размерам
-  const placedSizes = state.player.ships.map(s => s.size);
-  for (const sz of placedSizes) {
-    remain[sz]--;
-  }
-  return remain;
-}
-
-function onPlayerCellClickSetup(e) {
-  const r = +e.currentTarget.dataset.r;
-  const c = +e.currentTarget.dataset.c;
-
-  const cell = state.player.grid[r][c];
-  // Если клик по уже стоящему кораблю — удалить целиком этот корабль
-  if (cell.state === "ship" && typeof cell.shipId === "number") {
-    removeShip(state.player, cell.shipId);
-    renderAll();
-    return;
+    return true;
   }
 
-  const size = currentUnplacedSize();
-  if (!size) {
-    toast("Флот уже полностью расставлен.");
-    return;
-  }
-  if (canPlace(state.player.grid, r, c, size, state.orientation)) {
-    placeShip(state.player.grid, state.player.ships, r, c, size, state.orientation);
-    renderAll();
-    // Активируем кнопку начала игры, если всё расставлено
-    if (state.player.ships.length === FLEET_CONFIG.length) {
-      els.startBtn.disabled = false;
-      els.phaseBadge.textContent = "Подготовка завершена";
+  function placeShip(board, row, col, size, orientation) {
+    const ship = { id: state.nextShipId++, size, orientation, cells: [], hits: 0, sunk: false };
+    for (let i = 0; i < size; i++) {
+      const r = row + (orientation === 'V' ? i : 0);
+      const c = col + (orientation === 'H' ? i : 0);
+      board.grid[r][c] = { state: 'ship', shipId: ship.id };
+      ship.cells.push([r, c]);
     }
-  } else {
-    toast("Сюда поставить нельзя (выход за поле, пересечение или касание).");
-  }
-}
-
-function removeShip(board, shipId) {
-  const ship = board.ships.find(s => s.id === shipId);
-  if (!ship) return;
-  for (const [r,c] of ship.coords) {
-    board.grid[r][c] = { state: "empty" };
-  }
-  // Переиндексацию делать не будем — просто пометим корабль как удалённый
-  board.ships = board.ships.filter(s => s.id !== shipId);
-  // Но shipId в клетках больше не используется, так что порядок не критичен
-}
-
-// ========= БОЙ =========
-function onAiCellClickBattle(e) {
-  if (state.turn !== "player") return;
-  const r = +e.currentTarget.dataset.r;
-  const c = +e.currentTarget.dataset.c;
-  const cell = state.ai.grid[r][c];
-
-  if (cell.state === "miss" || cell.state === "hit" || cell.state === "sunk") {
-    toast("Сюда уже стреляли.");
-    return;
+    board.ships.push(ship);
+    return ship;
   }
 
-  // Попадание?
-  if (cell.state === "ship") {
-    cell.state = "hit";
-    const ship = state.ai.ships[cell.shipId];
-    const sunkNow = updateShipSunkStatus(state.ai, ship);
-    renderAll();
+  function removeShip(board, shipId) {
+    const ship = board.ships.find((item) => item.id === shipId);
+    if (!ship) return;
+    for (const [r, c] of ship.cells) board.grid[r][c] = { state: 'water', shipId: null };
+    board.ships = board.ships.filter((item) => item.id !== shipId);
+  }
 
-    if (sunkNow) toast("Есть! Корабль противника потоплен ☠️");
-    else toast("Попадание 💥");
+  // Backtracking makes auto-placement reliable even with the no-touch rule.
+  function createRandomFleet() {
+    const board = makeBoard();
+    function placeNext(index) {
+      if (index >= FLEET.length) return true;
+      const size = FLEET[index];
+      const options = [];
+      for (const orientation of ['H', 'V']) {
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) options.push([r, c, orientation]);
+        }
+      }
+      shuffle(options);
+      for (const [r, c, orientation] of options) {
+        if (!canPlace(board, r, c, size, orientation)) continue;
+        const ship = placeShip(board, r, c, size, orientation);
+        if (placeNext(index + 1)) return true;
+        removeShip(board, ship.id);
+      }
+      return false;
+    }
+    if (!placeNext(0)) throw new Error('Не удалось разместить флот. Попробуйте ещё раз.');
+    return board;
+  }
 
-    if (isAllSunk(state.ai.ships)) {
-      endGame("win");
+  function setStatus(message) { els.status.textContent = message; }
+
+  function makeMiniShip(size) {
+    const mini = document.createElement('span');
+    mini.className = 'mini-ship';
+    mini.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < size; i++) mini.appendChild(document.createElement('i'));
+    return mini;
+  }
+
+  function renderFleetPicker() {
+    els.fleetPicker.replaceChildren();
+    for (const size of FLEET_TYPES) {
+      const left = remainingOfSize(state.player.ships, size);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'fleet-choice';
+      button.disabled = left === 0;
+      button.setAttribute('aria-pressed', String(state.selectedSize === size));
+      button.setAttribute('aria-label', `${size}-палубный корабль, осталось ${left}`);
+      button.append(makeMiniShip(size));
+      const label = document.createElement('span');
+      label.textContent = `${size} пал. ×${left}`;
+      button.appendChild(label);
+      button.addEventListener('click', () => {
+        state.selectedSize = size;
+        renderFleetPicker();
+        renderPlacementPreview();
+      });
+      els.fleetPicker.appendChild(button);
+    }
+    const available = nextAvailableSize();
+    if (!available) {
+      els.selectedShip.textContent = 'флот готов';
       return;
     }
-  } else {
-    // Промах
-    state.ai.grid[r][c].state = "miss";
-    toast("Промах ⚪");
-    state.turn = "ai";
-    updateBadges();
-    renderAll();
-    // Ход ИИ с небольшой задержкой
-    setTimeout(aiTurn, state.aiSkill.shotDelayMs);
-    return;
+    if (remainingOfSize(state.player.ships, state.selectedSize) === 0) state.selectedSize = available;
+    els.selectedShip.textContent = `${state.selectedSize} ${state.selectedSize === 1 ? 'палуба' : 'палубы'}`;
+    for (const [i, button] of [...els.fleetPicker.children].entries()) {
+      button.setAttribute('aria-pressed', String(FLEET_TYPES[i] === state.selectedSize));
+    }
   }
 
-  // По классике — 1 выстрел в ход, даже при попадании
-  state.turn = "ai";
-  updateBadges();
-  setTimeout(aiTurn, state.aiSkill.shotDelayMs);
-}
+  function renderFleetGroup(container, ships, title, setup = false) {
+    container.replaceChildren();
+    const titleEl = document.createElement('div');
+    titleEl.className = 'fleet-row';
+    titleEl.innerHTML = `<span>${title}</span>`;
+    container.appendChild(titleEl);
+    for (const size of FLEET_TYPES) {
+      const total = FLEET.filter((n) => n === size).length;
+      const shipsOfSize = ships.filter((ship) => ship.size === size);
+      const left = setup ? total - shipsOfSize.length : shipsOfSize.filter((ship) => !ship.sunk).length;
+      const row = document.createElement('div');
+      row.className = `fleet-row${left === 0 ? ' is-complete' : ''}`;
+      row.appendChild(makeMiniShip(size));
+      const name = document.createElement('span');
+      name.textContent = `${size}-палубный`;
+      const count = document.createElement('strong');
+      count.textContent = `${left}/${total}`;
+      count.setAttribute('aria-label', `${left} осталось`);
+      row.append(name, count);
+      container.appendChild(row);
+    }
+  }
 
-function aiTurn() {
-  if (state.phase !== "battle") return;
+  function cellLabel(board, row, col, isPlayer) {
+    const cell = board.grid[row][col];
+    const coord = `${LETTERS[col]}${row + 1}`;
+    if (cell.state === 'miss') return `${coord}, мимо`;
+    if (cell.state === 'hit') return `${coord}, попадание`;
+    if (cell.state === 'sunk') return `${coord}, потопленный корабль`;
+    if (isPlayer && cell.shipId !== null) return `${coord}, корабль`;
+    return `${coord}, море`;
+  }
 
-  // Обнаруженные цели (если ранее было попадание)
-  const { targets, tried } = state.aiMemory;
-
-  let targetCell = null;
-
-  // Иногда (randomShotChance) ИИ делает полностью случайный выстрел,
-  // чтобы не казаться «прозорливым» и не выносить флот слишком быстро.
-  const makeRandom = Math.random() < state.aiSkill.randomShotChance || targets.length === 0;
-
-  if (!makeRandom && targets.length) {
-    // Выбираем следующую цель из очереди
-    targetCell = targets.shift();
-  } else {
-    // Случайный выбор нестрелянной клетки
-    const candidates = [];
+  function renderBoard(element, board, isPlayer) {
+    element.replaceChildren();
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
-        const k = key(r,c);
-        if (!tried.has(k) && state.player.grid[r][c].state !== "hit" && state.player.grid[r][c].state !== "miss" && state.player.grid[r][c].state !== "sunk") {
-          candidates.push([r,c]);
+        const cell = board.grid[r][c];
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'sb-cell';
+        button.dataset.row = String(r);
+        button.dataset.col = String(c);
+        button.setAttribute('role', 'gridcell');
+        button.setAttribute('aria-label', cellLabel(board, r, c, isPlayer));
+        if (cell.state === 'miss') { button.classList.add('is-miss'); button.textContent = '•'; }
+        if (cell.state === 'hit') { button.classList.add('is-hit'); button.textContent = '✦'; }
+        if (cell.state === 'sunk') { button.classList.add('is-sunk'); button.textContent = '×'; }
+        if (isPlayer && cell.shipId !== null) {
+          const ship = board.ships.find((item) => item.id === cell.shipId);
+          button.classList.add('is-ship');
+          if (ship) {
+            if (ship.orientation === 'V') button.classList.add('vertical');
+            const index = ship.cells.findIndex(([sr, sc]) => sr === r && sc === c);
+            if (ship.size === 1) button.classList.add('ship-single');
+            else if (index === 0) button.classList.add('ship-start');
+            else if (index === ship.cells.length - 1) button.classList.add('ship-end');
+          }
+        }
+        if (isPlayer) {
+          const setupReady = state.phase === 'setup';
+          button.disabled = !setupReady;
+          if (setupReady) button.addEventListener('click', onPlayerCellClick);
+        } else {
+          const canShoot = state.phase === 'battle' && !state.aiThinking && cell.state === 'water';
+          button.disabled = !canShoot;
+          if (canShoot) button.addEventListener('click', onEnemyCellClick);
+        }
+        element.appendChild(button);
+      }
+    }
+  }
+
+  function renderAxes() {
+    for (const target of [els.playerColumns, els.enemyColumns]) {
+      target.replaceChildren(...LETTERS.map((letter) => {
+        const span = document.createElement('span'); span.textContent = letter; return span;
+      }));
+    }
+    for (const target of [els.playerRows, els.enemyRows]) {
+      target.replaceChildren(...Array.from({ length: SIZE }, (_, i) => {
+        const span = document.createElement('span'); span.textContent = String(i + 1); return span;
+      }));
+    }
+  }
+
+  function renderStats() {
+    const { profile, match } = state;
+    els.playerSunk.textContent = String(match.playerSunk);
+    els.aiSunk.textContent = String(match.aiSunk);
+    els.playerHits.textContent = String(match.playerHits);
+    els.aiHits.textContent = String(match.aiHits);
+    els.playerShots.textContent = String(match.playerShots);
+    els.aiShots.textContent = String(match.aiShots);
+
+    const playerRank = match.playerSunk * 100 + match.playerHits;
+    const aiRank = match.aiSunk * 100 + match.aiHits;
+    els.leader.classList.toggle('player-leads', playerRank > aiRank);
+    els.leader.classList.toggle('ai-leads', aiRank > playerRank);
+    els.leader.textContent = playerRank === aiRank ? 'Пока ничья' : playerRank > aiRank ? 'Ты ведёшь' : 'Ведёт компьютер';
+
+    els.wins.textContent = String(profile.wins);
+    els.losses.textContent = String(profile.losses);
+    els.games.textContent = String(profile.games);
+    els.best.textContent = profile.bestWinShots === null ? '—' : `${profile.bestWinShots} выстр.`;
+    const rounds = profile.learning.rounds;
+    const aiAccuracy = profile.total.aiShots ? Math.round(profile.total.aiHits / profile.total.aiShots * 100) : 0;
+    els.learning.textContent = rounds
+      ? `Тактика учитывает расстановки из ${rounds} ${roundWord(rounds)}. Точность компьютера за всё время: ${aiAccuracy}%.`
+      : 'Компьютер начнёт учитывать расстановки и результаты выстрелов после первой завершённой партии.';
+  }
+
+  function roundWord(n) {
+    const mod10 = n % 10, mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return 'партии';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'партий';
+    return 'партий';
+  }
+
+  function renderAll() {
+    renderAxes();
+    renderBoard(els.playerBoard, state.player, true);
+    renderBoard(els.enemyBoard, state.enemy, false);
+    renderFleetGroup(els.playerFleet, state.player.ships, 'Твой флот', state.phase === 'choice' || state.phase === 'setup');
+    renderFleetGroup(els.enemyFleet, state.enemy.ships, 'Флот противника');
+    renderStats();
+    els.startChoices.hidden = state.phase !== 'choice';
+    els.setupActions.hidden = state.phase !== 'setup';
+    els.playAgain.hidden = state.phase !== 'over';
+    if (state.phase === 'setup') renderFleetPicker();
+    updateBoardHints();
+  }
+
+  function updateBoardHints() {
+    if (state.phase === 'choice') {
+      els.playerBoardHint.textContent = 'Выбери способ расстановки';
+      els.enemyBoardHint.textContent = 'Поле скрыто до начала боя';
+    } else if (state.phase === 'setup') {
+      els.playerBoardHint.textContent = 'Кликни по клетке, чтобы поставить корабль';
+      els.enemyBoardHint.textContent = 'Сначала расставь флот';
+    } else if (state.phase === 'battle' && state.aiThinking) {
+      els.playerBoardHint.textContent = 'Компьютер выбирает цель…';
+      els.enemyBoardHint.textContent = 'Ход компьютера';
+    } else if (state.phase === 'battle') {
+      els.playerBoardHint.textContent = 'Здесь виден твой флот и выстрелы компьютера';
+      els.enemyBoardHint.textContent = 'Твой ход — выбери клетку';
+    } else {
+      els.playerBoardHint.textContent = 'Партия завершена';
+      els.enemyBoardHint.textContent = 'Нажми «Сыграть ещё раз»';
+    }
+  }
+
+  function renderPlacementPreview(row = null, col = null) {
+    for (const cell of els.playerBoard.querySelectorAll('.sb-cell')) cell.classList.remove('is-preview', 'is-invalid');
+    if (state.phase !== 'setup' || row === null || col === null) return;
+    const cells = [];
+    let valid = true;
+    for (let i = 0; i < state.selectedSize; i++) {
+      const r = row + (state.orientation === 'V' ? i : 0);
+      const c = col + (state.orientation === 'H' ? i : 0);
+      if (!inBounds(r, c)) { valid = false; continue; }
+      if (state.player.grid[r][c].state !== 'water') valid = false;
+      cells.push(els.playerBoard.querySelector(`[data-row="${r}"][data-col="${c}"]`));
+    }
+    const aroundValid = canPlace(state.player, row, col, state.selectedSize, state.orientation);
+    for (const cell of cells) cell?.classList.add(aroundValid ? 'is-preview' : 'is-invalid');
+    if (!valid) setStatus('Этот корабль не поместится здесь. Попробуй другую клетку или поверни его.');
+  }
+
+  function onPlayerCellClick(event) {
+    if (state.phase !== 'setup') return;
+    const row = Number(event.currentTarget.dataset.row);
+    const col = Number(event.currentTarget.dataset.col);
+    const cell = state.player.grid[row][col];
+    if (cell.shipId !== null) {
+      const removed = state.player.ships.find((ship) => ship.id === cell.shipId);
+      removeShip(state.player, cell.shipId);
+      if (removed) state.selectedSize = removed.size;
+      setStatus('Корабль снят. Поставь его снова или выбери другой.');
+      renderAll();
+      return;
+    }
+    if (remainingOfSize(state.player.ships, state.selectedSize) <= 0) {
+      state.selectedSize = nextAvailableSize();
+      renderAll();
+      return;
+    }
+    if (!canPlace(state.player, row, col, state.selectedSize, state.orientation)) {
+      setStatus('Корабли не должны пересекаться или соприкасаться, даже по диагонали.');
+      renderPlacementPreview(row, col);
+      return;
+    }
+    placeShip(state.player, row, col, state.selectedSize, state.orientation);
+    const next = nextAvailableSize();
+    if (next !== null) state.selectedSize = next;
+    renderAll();
+    if (state.player.ships.length === FLEET.length) {
+      beginBattle();
+    } else {
+      setStatus(`Корабль поставлен. Осталось разместить ещё ${FLEET.length - state.player.ships.length}.`);
+    }
+  }
+
+  function fleetPlacementMessage() {
+    const next = nextAvailableSize();
+    return next === null
+      ? 'Флот готов! Сейчас твой первый ход.'
+      : `Выбери корабль и кликни по полю. Начни с ${next}-палубного.`;
+  }
+
+  function autoPlacePlayerFleet() {
+    state.player = createRandomFleet();
+    state.phase = 'battle';
+    state.aiThinking = false;
+    beginBattle();
+  }
+
+  function beginManualSetup() {
+    if (state.phase !== 'choice') return;
+    state.phase = 'setup';
+    state.selectedSize = 4;
+    setStatus(fleetPlacementMessage());
+    renderAll();
+  }
+
+  function beginBattle() {
+    if (state.phase === 'over') return;
+    state.phase = 'battle';
+    state.aiThinking = false;
+    renderAll();
+    setStatus('Расстановка завершена — твой первый ход. Нажми на клетку поля противника.');
+  }
+
+  function resetMatch() {
+    if (state.aiTimer) window.clearTimeout(state.aiTimer);
+    state.aiTimer = null;
+    state.phase = 'choice';
+    state.orientation = 'H';
+    state.selectedSize = 4;
+    state.nextShipId = 1;
+    state.aiThinking = false;
+    state.player = makeBoard();
+    state.enemy = createRandomFleet();
+    state.match = { playerShots: 0, playerHits: 0, playerSunk: 0, aiShots: 0, aiHits: 0, aiSunk: 0 };
+    els.orientation.textContent = 'Повернуть: горизонтально';
+    setStatus('Выбери способ расстановки, чтобы начать.');
+    renderAll();
+  }
+
+  function isAllSunk(board) { return board.ships.length > 0 && board.ships.every((ship) => ship.sunk); }
+
+  function shoot(shooter, target, row, col) {
+    const cell = target.grid[row][col];
+    if (cell.state !== 'water' && cell.state !== 'ship') return null;
+    if (shooter === 'player') state.match.playerShots++;
+    else state.match.aiShots++;
+    if (cell.shipId === null) {
+      cell.state = 'miss';
+      return 'miss';
+    }
+    cell.state = 'hit';
+    const ship = target.ships.find((item) => item.id === cell.shipId);
+    ship.hits++;
+    if (shooter === 'player') state.match.playerHits++;
+    else state.match.aiHits++;
+    if (ship.hits === ship.size) {
+      ship.sunk = true;
+      for (const [r, c] of ship.cells) target.grid[r][c].state = 'sunk';
+      if (shooter === 'player') state.match.playerSunk++;
+      else state.match.aiSunk++;
+      return 'sunk';
+    }
+    return 'hit';
+  }
+
+  function finishGame(winner) {
+    if (state.phase !== 'battle') return;
+    if (state.aiTimer) window.clearTimeout(state.aiTimer);
+    state.aiTimer = null;
+    state.aiThinking = false;
+    state.phase = 'over';
+    if (winner === 'player') {
+      state.profile.wins++;
+      if (state.profile.bestWinShots === null || state.match.playerShots < state.profile.bestWinShots) {
+        state.profile.bestWinShots = state.match.playerShots;
+      }
+    } else state.profile.losses++;
+    state.profile.games++;
+    for (const [field, value] of Object.entries(state.match)) state.profile.total[field] = (state.profile.total[field] || 0) + value;
+
+    // Reveal of the finished board is now fair game; use completed layouts as a soft prior next round.
+    state.profile.learning.rounds++;
+    for (const ship of state.player.ships) {
+      for (const [r, c] of ship.cells) state.profile.learning.placementHeat[r][c]++;
+    }
+    state.profile.recent.unshift({
+      date: new Date().toISOString(), winner,
+      playerShots: state.match.playerShots, playerHits: state.match.playerHits,
+      aiShots: state.match.aiShots, aiHits: state.match.aiHits,
+    });
+    state.profile.recent = state.profile.recent.slice(0, 20);
+    saveProfile();
+    renderAll();
+    setStatus(winner === 'player'
+      ? `Победа! Ты потопил весь флот за ${state.match.playerShots} выстрелов.`
+      : `Компьютер победил за ${state.match.aiShots} выстрелов. Он запомнил расстановку для следующих партий.`);
+  }
+
+  function onEnemyCellClick(event) {
+    if (state.phase !== 'battle' || state.aiThinking) return;
+    const row = Number(event.currentTarget.dataset.row);
+    const col = Number(event.currentTarget.dataset.col);
+    const result = shoot('player', state.enemy, row, col);
+    if (!result) return;
+    playShotResult(result);
+    renderAll();
+    const coord = `${LETTERS[col]}${row + 1}`;
+    setStatus(result === 'miss' ? `${coord}: мимо. Теперь ходит компьютер.`
+      : result === 'sunk' ? `${coord}: корабль потоплен! Теперь ходит компьютер.`
+      : `${coord}: попадание! Теперь ходит компьютер.`);
+    if (isAllSunk(state.enemy)) { finishGame('player'); return; }
+    state.aiThinking = true;
+    renderAll();
+    state.aiTimer = window.setTimeout(aiTurn, 600);
+  }
+
+  function findHitClusters(board) {
+    const hits = new Set();
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+      if (board.grid[r][c].state === 'hit') hits.add(keyOf(r, c));
+    }
+    const clusters = [];
+    while (hits.size) {
+      const first = hits.values().next().value;
+      hits.delete(first);
+      const [r0, c0] = first.split(',').map(Number);
+      const cluster = [[r0, c0]];
+      for (let i = 0; i < cluster.length; i++) {
+        const [r, c] = cluster[i];
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const k = keyOf(r + dr, c + dc);
+          if (!hits.has(k)) continue;
+          hits.delete(k);
+          cluster.push(k.split(',').map(Number));
+        }
+      }
+      clusters.push(cluster);
+    }
+    return clusters;
+  }
+
+  function nearSunkenShip(board, row, col) {
+    for (const ship of board.ships.filter((item) => item.sunk)) {
+      for (const [r, c] of ship.cells) {
+        if (Math.abs(r - row) <= 1 && Math.abs(c - col) <= 1) return true;
+      }
+    }
+    return false;
+  }
+
+  function targetCandidates(board, clusters) {
+    const candidates = new Set();
+    for (const cluster of clusters) {
+      const sameRow = cluster.every(([r]) => r === cluster[0][0]);
+      const sameCol = cluster.every(([, c]) => c === cluster[0][1]);
+      let ends = [];
+      if (cluster.length === 1 || (!sameRow && !sameCol)) {
+        for (const [r, c] of cluster) ends.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+      } else if (sameRow) {
+        const cols = cluster.map(([, c]) => c).sort((a, b) => a - b);
+        ends = [[cluster[0][0], cols[0] - 1], [cluster[0][0], cols.at(-1) + 1]];
+      } else {
+        const rows = cluster.map(([r]) => r).sort((a, b) => a - b);
+        ends = [[rows[0] - 1, cluster[0][1]], [rows.at(-1) + 1, cluster[0][1]]];
+      }
+      for (const [r, c] of ends) {
+        if (inBounds(r, c) && board.grid[r][c].state === 'water' && !nearSunkenShip(board, r, c)) candidates.add(keyOf(r, c));
+      }
+    }
+    return candidates;
+  }
+
+  function placementAllowed(board, cells, clusters) {
+    for (const [r, c] of cells) {
+      if (!inBounds(r, c) || ['miss', 'sunk'].includes(board.grid[r][c].state) || nearSunkenShip(board, r, c)) return false;
+    }
+    const cellKeys = new Set(cells.map(([r, c]) => keyOf(r, c)));
+    const touched = clusters.filter((cluster) => cluster.some(([r, c]) => cellKeys.has(keyOf(r, c))));
+    return touched.length <= 1 && touched.every((cluster) => cluster.every(([r, c]) => cellKeys.has(keyOf(r, c))));
+  }
+
+  function calculateDensity(board) {
+    const density = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+    const clusters = findHitClusters(board);
+    const remaining = board.ships.filter((ship) => !ship.sunk).map((ship) => ship.size);
+    for (const size of remaining) {
+      for (const orientation of ['H', 'V']) {
+        for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+          const cells = Array.from({ length: size }, (_, i) => [r + (orientation === 'V' ? i : 0), c + (orientation === 'H' ? i : 0)]);
+          if (!placementAllowed(board, cells, clusters)) continue;
+          const rounds = state.profile.learning.rounds;
+          let placementWeight = 1;
+          if (rounds) {
+            const prior = cells.reduce((sum, [rr, cc]) => sum + state.profile.learning.placementHeat[rr][cc] / rounds, 0) / cells.length;
+            placementWeight += Math.min(1.2, prior * 2.5);
+          }
+          for (const [rr, cc] of cells) {
+            if (board.grid[rr][cc].state === 'water') density[rr][cc] += placementWeight;
+          }
         }
       }
     }
-    if (candidates.length === 0) return; // на всякий случай
-    targetCell = candidates[Math.floor(Math.random() * candidates.length)];
+    return density;
   }
 
-  const [r, c] = targetCell;
-  const k = key(r,c);
-  tried.add(k);
-
-  const cell = state.player.grid[r][c];
-
-  if (cell.state === "ship") {
-    // Попадание
-    cell.state = "hit";
-    const ship = state.player.ships[cell.shipId];
-    const sunkNow = updateShipSunkStatus(state.player, ship);
-
-    // Если не потопили, добавим соседей как цели (вперёд/назад/вверх/вниз)
-    if (!sunkNow) {
-      const nextTargets = [[r-1,c],[r+1,c],[r,c-1],[r,c+1]].filter(([rr,cc]) => (
-        inBounds(rr,cc) && !state.aiMemory.tried.has(key(rr,cc))
-      ));
-      // Перемешаем немного (чтобы «комбинации» были разными)
-      shuffle(nextTargets);
-      state.aiMemory.targets.push(...nextTargets);
-      toast("Противник попал по вашему кораблю 💥");
-    } else {
-      // При потоплении — очищаем очередь целей, чтоб ИИ «переосмыслил» охоту
-      state.aiMemory.targets.length = 0;
-      toast("Осторожно: корабль потоплен противником ☠️");
+  function chooseAiCell() {
+    const board = state.player;
+    const clusters = findHitClusters(board);
+    const density = calculateDensity(board);
+    let pool = targetCandidates(board, clusters);
+    if (!pool.size) {
+      pool = new Set();
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+        if (board.grid[r][c].state === 'water' && !nearSunkenShip(board, r, c)) pool.add(keyOf(r, c));
+      }
     }
+    if (!pool.size) return null;
+    const ranked = [...pool].map((key) => {
+      const [r, c] = key.split(',').map(Number);
+      return { r, c, score: density[r][c] };
+    }).sort((a, b) => b.score - a.score);
+    if (ranked[0].score <= 0) return [ranked[0].r, ranked[0].c];
+    // Small tie-breaking variation keeps the computer from repeating one rigid pattern.
+    const top = ranked.filter((candidate) => candidate.score >= ranked[0].score * 0.82);
+    const choice = top[randomInt(top.length)];
+    return [choice.r, choice.c];
+  }
 
+  function aiTurn() {
+    if (state.phase !== 'battle') return;
+    const target = chooseAiCell();
+    if (!target) { finishGame('player'); return; }
+    const [row, col] = target;
+    const result = shoot('ai', state.player, row, col);
+    if (!result) return;
+    playShotResult(result);
     renderAll();
-    if (isAllSunk(state.player.ships)) {
-      endGame("lose");
-      return;
-    }
-  } else {
-    // Промах
-    state.player.grid[r][c].state = "miss";
-    toast("Противник промахнулся ⚪");
+    setStatus(result === 'miss' ? `Компьютер стрелял в ${LETTERS[col]}${row + 1} — мимо. Твой ход.`
+      : result === 'sunk' ? `Компьютер потопил корабль в ${LETTERS[col]}${row + 1}. Твой ход.`
+      : `Компьютер попал в ${LETTERS[col]}${row + 1}. Твой ход.`);
+    if (isAllSunk(state.player)) { finishGame('ai'); return; }
+    state.aiThinking = false;
     renderAll();
   }
 
-  // Ход переходит вам
-  state.turn = "player";
-  updateBadges();
-}
+  els.manualStart.addEventListener('click', beginManualSetup);
+  els.autoStart.addEventListener('click', autoPlacePlayerFleet);
+  els.autoDuringSetup.addEventListener('click', autoPlacePlayerFleet);
+  els.clearFleet.addEventListener('click', () => {
+    state.player = makeBoard();
+    state.selectedSize = 4;
+    setStatus('Поле очищено. Расставь корабли заново или выбери авторасстановку.');
+    renderAll();
+  });
+  els.orientation.addEventListener('click', () => {
+    state.orientation = state.orientation === 'H' ? 'V' : 'H';
+    els.orientation.textContent = `Повернуть: ${state.orientation === 'H' ? 'горизонтально' : 'вертикально'}`;
+    setStatus(`Выбрана ориентация: ${state.orientation === 'H' ? 'горизонтальная' : 'вертикальная'}.`);
+  });
+  els.playerBoard.addEventListener('pointerover', (event) => {
+    const cell = event.target.closest('.sb-cell');
+    if (cell && state.phase === 'setup') renderPlacementPreview(Number(cell.dataset.row), Number(cell.dataset.col));
+  });
+  els.playerBoard.addEventListener('pointerleave', () => renderPlacementPreview());
+  els.playAgain.addEventListener('click', resetMatch);
 
-// Простая перестановка массива
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-}
+  state.soundOn = getStored(SOUND_KEY, '1') !== '0';
+  els.sound.checked = state.soundOn;
+  els.sound.addEventListener('change', () => {
+    state.soundOn = els.sound.checked;
+    try { localStorage.setItem(SOUND_KEY, state.soundOn ? '1' : '0'); } catch {}
+    if (state.soundOn) playSound('fire');
+  });
+  els.resetStats.addEventListener('click', () => {
+    if (!window.confirm('Сбросить сохранённые результаты и тактическую память компьютера в этом браузере?')) return;
+    state.profile = defaultProfile();
+    saveProfile();
+    renderStats();
+  });
 
-// ========= ИНИЦИАЛИЗАЦИЯ И УПРАВЛЕНИЕ =========
-function resetAll(newRandom = true) {
-  state.phase = "setup";
-  state.turn = "player";
-  state.orientation = "H";
-  state.aiMemory.targets = [];
-  state.aiMemory.tried = new Set();
-  els.startBtn.disabled = true;
-  els.turnBadge.classList.add("hidden");
-  els.phaseBadge.textContent = "Подготовка: расставьте флот";
-
-  // Поле игрока пустое, корабли отсутствуют
-  state.player.grid = makeEmptyGrid();
-  state.player.ships = [];
-
-  // Поле ИИ всегда случайное
-  if (newRandom) {
-    const ai = randomizeFleet();
-    state.ai.grid = ai.grid;
-    state.ai.ships = ai.ships;
-  } else {
-    // На случай рестарта без смены флотилии ИИ (не используется)
-  }
-
-  renderAll();
-  renderRemaining();
-}
-
-function startBattle() {
-  if (state.player.ships.length !== FLEET_CONFIG.length) {
-    toast("Сначала расставьте весь флот.");
-    return;
-  }
-  state.phase = "battle";
-  els.phaseBadge.textContent = "Бой начался";
-  els.turnBadge.classList.remove("hidden");
-  updateBadges();
-  renderAll();
-  toast("Ваш ход. Стреляйте по верхнему полю.");
-}
-
-function updateBadges() {
-  els.turnBadge.textContent = state.turn === "player" ? "Ваш ход" : "Ход компьютера";
-  // Перерендер кнопок клика по AI-полю (активно только на вашем ходу)
-  renderBoard(els.aiBoard, {grid: state.ai.grid}, false);
-}
-
-function renderAll() {
-  renderBoard(els.playerBoard, {grid: state.player.grid}, true);
-  renderBoard(els.aiBoard, {grid: state.ai.grid}, false);
-  renderRemaining();
-  updateYear();
-}
-
-function toast(message) {
-  els.log.textContent = message;
-}
-
-// Кнопки
-els.rotateBtn.addEventListener("click", () => {
-  state.orientation = state.orientation === "H" ? "V" : "H";
-  els.rotateBtn.textContent = state.orientation === "H" ? "Горизонтально ⟷" : "Вертикально ↕";
-  toast(state.orientation === "H" ? "Ориентация: по горизонтали" : "Ориентация: по вертикали");
-});
-els.autoPlaceBtn.addEventListener("click", () => {
-  // Случайная расстановка на поле игрока
-  const rnd = randomizeFleet();
-  state.player.grid = rnd.grid;
-  state.player.ships = rnd.ships;
-  els.startBtn.disabled = false;
-  els.phaseBadge.textContent = "Подготовка завершена";
-  renderAll();
-  toast("Флот расставлен автоматически.");
-});
-els.clearBtn.addEventListener("click", () => {
-  state.player.grid = makeEmptyGrid();
-  state.player.ships = [];
-  els.startBtn.disabled = true;
-  els.phaseBadge.textContent = "Подготовка: расставьте флот";
-  renderAll();
-  toast("Поле очищено.");
-});
-els.startBtn.addEventListener("click", startBattle);
-els.newGameBtn.addEventListener("click", () => resetAll(true));
-
-// Модал «Правила»
-function openRules() {
-  els.rulesModal.setAttribute("aria-hidden", "false");
-}
-function closeRules() {
-  els.rulesModal.setAttribute("aria-hidden", "true");
-}
-els.rulesBtn.addEventListener("click", openRules);
-els.rulesClose.addEventListener("click", closeRules);
-els.rulesOk.addEventListener("click", closeRules);
-els.rulesModal.addEventListener("click", (e) => {
-  if (e.target.dataset.close === "true") closeRules();
-});
-
-// Динамический год в футере
-function updateYear() {
-  const y = new Date().getFullYear();
-  const el = document.getElementById("year");
-  if (el) el.textContent = String(y);
-}
-
-// Тёмная тема: автоматически «от заката до рассвета» (приближённо)
-// — без геолокации и сетевых запросов. Используем локальное время.
-// По умолчанию светлая тема; ночью (21:00–06:59) — тёмная.
-function isNight() {
-  const h = new Date().getHours();
-  return (h >= 21 || h < 7);
-}
-function applyTheme(auto = true) {
-  // Если пользователь вручную трогает тему — запоминаем в localStorage
-  const manual = localStorage.getItem("seaBattleTheme");
-  let dark = false;
-  if (manual === "dark") dark = true;
-  else if (manual === "light") dark = false;
-  else dark = isNight(); // авто
-  document.documentElement.classList.toggle("dark", dark);
-}
-applyTheme(true);
-
-// Позволим вручную переключать (на случай, если ночью хочется светлую и наоборот)
-els.themeBtn.addEventListener("click", () => {
-  const currentlyDark = document.documentElement.classList.contains("dark");
-  const next = !currentlyDark;
-  document.documentElement.classList.toggle("dark", next);
-  localStorage.setItem("seaBattleTheme", next ? "dark" : "light");
-});
-
-// Переоценка темы раз в несколько минут (вдруг пользователь оставил вкладку открытой и время суток сменилось)
-setInterval(() => {
-  // Если пользователь не фиксировал вручную — обновим авто-режим
-  const manual = localStorage.getItem("seaBattleTheme");
-  if (!manual) applyTheme(true);
-}, 5 * 60 * 1000);
-
-// ==== СТАРТ ====
-resetAll(true);
-
-// Подсказка по клику правой кнопкой (необязательно)
-// Отключаем контекстное меню на клетках для эстетики
-document.addEventListener("contextmenu", (e) => {
-  if (e.target && e.target.classList && e.target.classList.contains("cell")) {
-    e.preventDefault();
-  }
-});
-
+  resetMatch();
+})();

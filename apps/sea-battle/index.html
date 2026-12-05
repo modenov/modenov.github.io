@@ -1,164 +1,165 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-  <meta name="description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью." />
-  <meta name="keywords" content="морской бой, игра, sea battle, battleship, Владимир Моденов, минимализм, тёмная тема" />
-
-  <title>Игра Морской бой Владимира Моденова</title>
-
-  <!-- Roboto -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Играйте в Морской бой против компьютера: расставляйте флот, планируйте выстрелы и улучшайте свой результат.">
+  <meta name="author" content="Владимир Моденов">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#ffffff">
+  <title>Морской бой — игра против компьютера | Владимир Моденов</title>
+  <link rel="canonical" href="https://modenov.github.io/apps/sea-battle/">
+  <link rel="icon" type="image/png" href="/images/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-
-  <link rel="stylesheet" href="styles.css" />
-  <link rel="icon" type="image/png" href="/images/favicon.png">
-
-
-
-
-
-
-
-
-
-  <link rel="canonical" href="https://modenov.github.io/apps/sea-battle/">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="styles.css">
   <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "name": "Игра Морской бой Владимира Моденова",
-  "description": "Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.",
-  "url": "https://modenov.github.io/apps/sea-battle/",
-  "applicationCategory": "GameApplication",
-  "operatingSystem": "Any",
-  "author": {
-    "@type": "Person",
-    "name": "Владимир Моденов",
-    "url": "https://modenov.github.io/"
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Морской бой — игра против компьютера",
+    "description": "Браузерная игра в Морской бой с расстановкой флота, адаптивным компьютером, звуком и локальной статистикой.",
+    "url": "https://modenov.github.io/apps/sea-battle/",
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Any",
+    "author": {"@type": "Person", "name": "Владимир Моденов", "url": "https://modenov.github.io/"}
   }
-}
   </script>
-  <meta property="og:title" content="Игра Морской бой Владимира Моденова">
-  <meta property="og:description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.">
+  <meta property="og:title" content="Морской бой — игра против компьютера">
+  <meta property="og:description" content="Расставляйте флот, планируйте выстрелы и играйте против компьютера.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://modenov.github.io/apps/sea-battle/">
   <meta property="og:image" content="https://modenov.github.io/images/og.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Игра Морской бой Владимира Моденова">
-  <meta name="twitter:description" content="Игра Морской бой Владимира Моденова — классический морской бой против компьютера. Расставляйте флот и сражайтесь на 10×10 поле. Тёмная тема включается автоматически ночью.">
+  <meta name="twitter:title" content="Морской бой — игра против компьютера">
+  <meta name="twitter:description" content="Расставляйте флот, планируйте выстрелы и играйте против компьютера.">
   <meta name="twitter:image" content="https://modenov.github.io/images/og.png">
-  <meta name="author" content="Владимир Моденов">
-  <meta name="robots" content="index,follow">
-  <meta name="theme-color" content="#ffffff">
 </head>
 <body>
-  <!--
-    Игра Морской бой Владимира Моденова
-    Технологии: Чистые HTML + CSS + JS без сторонних библиотек.
-    Исходник снабжён комментариями, чтобы было проще разобраться.
-  -->
-  <div id="app" class="page">
-    <header class="header">
-      <h1>Игра Морской бой Владимира Моденова</h1>
-      <div class="header-actions">
-        <button id="rulesBtn" class="btn ghost">Правила</button>
-        <button id="themeBtn" class="btn ghost" title="Переключить тему вручную (вкл/выкл)">Тема</button>
-      </div>
-    </header>
-
-    <!-- Панель статуса и управление размещением флота -->
-    <section class="panel center">
-      <div class="status-line">
-        <span id="phaseBadge" class="badge">Подготовка: расставьте флот</span>
-        <span id="turnBadge" class="badge hidden">Ваш ход</span>
-      </div>
-
-      <div class="controls">
-        <div class="fleet-setup">
-          <div class="setup-row">
-            <label>Ориентация корабля:</label>
-            <button id="rotateBtn" class="btn">Горизонтально ⟷</button>
-          </div>
-          <div id="remaining" class="remaining"></div>
-          <div class="setup-row gap">
-            <button id="autoPlaceBtn" class="btn">Авто‑расстановка</button>
-            <button id="clearBtn" class="btn ghost">Очистить</button>
-            <button id="startBtn" class="btn primary" disabled>Начать игру</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Доски игры (поле компьютера меньшего размера сверху, поле игрока крупнее снизу) -->
-    <main class="boards">
-      <section class="board-wrap ai">
-        <h2 class="board-title">Поле компьютера</h2>
-        <div id="aiBoard" class="board board--small" aria-label="Поле компьютера"></div>
-        <p class="hint">Нажимайте на клетки, чтобы стрелять. Корабли противника скрыты.</p>
-      </section>
-
-      <section class="board-wrap player">
-        <h2 class="board-title">Ваше поле</h2>
-        <div id="playerBoard" class="board board--big" aria-label="Поле игрока"></div>
-        <p class="hint">Кликайте по клеткам во время подготовки, чтобы расставлять корабли. Повторный клик по стоящему кораблю — удалить его.</p>
-      </section>
-    </main>
-
-    <section class="panel center">
-      <div id="log" class="log" aria-live="polite" aria-atomic="false"></div>
-      <div class="setup-row gap">
-        <button id="newGameBtn" class="btn">Новая игра</button>
-      </div>
-    </section>
-
-    <footer class="site-footer"><p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p><p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p></footer>
-  </div>
-
-  <!-- Модал с правилами -->
-  <div id="rulesModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle" aria-hidden="true">
-    <div class="modal__backdrop" data-close="true"></div>
-    <div class="modal__dialog">
-      <div class="modal__header">
-        <h3 id="rulesTitle">Правила «Морского боя»</h3>
-        <button class="icon-btn" id="rulesClose" title="Закрыть">✕</button>
-      </div>
-      <div class="modal__body">
-        <div class="rules">
-          <ol>
-            <li><strong>Поле:</strong> два квадрата 10×10 — ваше и компьютера.</li>
-            <li><strong>Флот (классический набор):</strong>
-              <ul>
-                <li>1 корабль на 4 клетки,</li>
-                <li>2 корабля на 3 клетки,</li>
-                <li>3 корабля на 2 клетки,</li>
-                <li>4 корабля на 1 клетку.</li>
-              </ul>
-              Корабли размещаются <u>по прямой</u> (горизонтально или вертикально) и <u>не касаются</u> друг друга даже по диагонали.
-            </li>
-            <li><strong>Подготовка:</strong> сначала расставьте свой флот кликами по нижнему полю. Кнопка «Горизонтально ⟷» меняет ориентацию. Есть «Авто‑расстановка» и «Очистить».</li>
-            <li><strong>Начало игры:</strong> после расстановки нажмите «Начать игру». Флот компьютера уже расставлен случайно и скрыт.</li>
-            <li><strong>Ходы:</strong> игрок и компьютер ходят по очереди, по одному выстрелу за ход. Нажмите на клетку верхнего поля, чтобы выстрелить.</li>
-            <li><strong>Обозначения:</strong> вода — 🟦, ваш корабль — 🚢, попадание — 💥, промах — ⚪, потопленный корабль — ☠️.</li>
-            <li><strong>Попадания и потопления:</strong> когда все клетки корабля подбиты, он считается потопленным (обновляется значок на ☠️).</li>
-            <li><strong>Победа:</strong> выигрывает тот, кто первым уничтожит весь флот противника.</li>
-            <li><strong>Честность игры:</strong> ИИ стреляет «по‑честному»: его флот всегда случайный, а точность сбалансирована — компьютеру запрещено «разносить» флот за неприлично малое число ходов.</li>
-          </ol>
-        </div>
-      </div>
-      <div class="modal__footer">
-        <button class="btn primary" id="rulesOk">Понятно</button>
-      </div>
+  <header class="game-header">
+    <div>
+      <p class="eyebrow">Тактическая игра</p>
+      <h1>Морской бой</h1>
     </div>
-  </div>
+    <label class="sound-switch" for="soundToggle"><input id="soundToggle" type="checkbox" checked> Звуки</label>
+  </header>
 
-  <script src="app.js"></script>
+  <main class="game-shell">
+    <section class="intro-panel" aria-labelledby="howToTitle">
+      <div class="intro-copy">
+        <h2 id="howToTitle">Как играть</h2>
+        <ol class="quick-rules">
+          <li>Расставь флот сам или выбери авторасстановку.</li>
+          <li>После расстановки первым стреляй по клеткам поля противника.</li>
+          <li>Попади во все клетки кораблей раньше компьютера.</li>
+        </ol>
+        <p class="fleet-rule">Флот: 1×4, 2×3, 3×2 и 4×1. Корабли ставятся по прямой и не соприкасаются даже углами. В ход — один выстрел.</p>
+      </div>
+      <div class="intro-actions">
+        <p id="statusText" class="status-text" aria-live="polite">Выбери способ расстановки, чтобы начать.</p>
+        <div id="startChoices" class="start-choices">
+          <button id="manualStart" class="game-button" type="button">Расставить самому</button>
+          <button id="autoStart" class="game-button primary" type="button">Авторасстановка и старт</button>
+        </div>
+        <div id="setupActions" class="setup-actions" hidden>
+          <div class="setup-toolbar">
+            <span>Выбран корабль: <strong id="selectedShipLabel">4 палубы</strong></span>
+            <button id="orientationButton" class="game-button secondary" type="button">Повернуть: горизонтально</button>
+          </div>
+          <div id="fleetPicker" class="fleet-picker" aria-label="Выбор корабля для расстановки"></div>
+          <div class="setup-toolbar">
+            <button id="autoDuringSetup" class="game-button secondary" type="button">Авторасстановка</button>
+            <button id="clearFleet" class="game-button secondary" type="button">Очистить поле</button>
+          </div>
+        </div>
+        <button id="playAgain" class="game-button primary" type="button" hidden>Сыграть ещё раз</button>
+      </div>
+    </section>
 
+    <section class="match-score" aria-label="Счёт текущей партии">
+      <div class="score-person player-score">
+        <span class="score-name">Ты</span>
+        <strong id="playerSunkCount">0</strong><span>кораблей потоплено</span>
+        <small><span id="playerHitCount">0</span> попаданий · <span id="playerShotCount">0</span> выстрелов</small>
+      </div>
+      <div id="leaderStatus" class="leader-status" aria-live="polite">Пока ничья</div>
+      <div class="score-person ai-score">
+        <span class="score-name">Компьютер</span>
+        <strong id="aiSunkCount">0</strong><span>кораблей потоплено</span>
+        <small><span id="aiHitCount">0</span> попаданий · <span id="aiShotCount">0</span> выстрелов</small>
+      </div>
+    </section>
 
-<script src="/js/site.js" defer></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "bb2455029ed94eafa080e943c0416293"}'></script>
+    <div class="game-layout">
+      <section class="boards" aria-label="Игровые поля">
+        <article class="board-card">
+          <div class="board-heading">
+            <div><p class="eyebrow">Цель</p><h2>Поле противника</h2></div>
+            <span id="enemyBoardHint" class="board-hint">Сделай первый выстрел</span>
+          </div>
+          <div class="board-frame">
+            <div class="axis-corner" aria-hidden="true"></div>
+            <div class="axis-top" id="enemyColumns" aria-hidden="true"></div>
+            <div class="axis-left" id="enemyRows" aria-hidden="true"></div>
+            <div id="enemyBoard" class="board" role="grid" aria-label="Поле компьютера"></div>
+          </div>
+          <div class="board-legend" aria-label="Обозначения поля">
+            <span><i class="legend-dot water"></i>море</span>
+            <span><i class="legend-dot miss"></i>мимо</span>
+            <span><i class="legend-dot hit"></i>попадание</span>
+          </div>
+        </article>
+
+        <article class="board-card">
+          <div class="board-heading">
+            <div><p class="eyebrow">Твоя база</p><h2>Твоё поле</h2></div>
+            <span id="playerBoardHint" class="board-hint">Корабли ещё не расставлены</span>
+          </div>
+          <div class="board-frame">
+            <div class="axis-corner" aria-hidden="true"></div>
+            <div class="axis-top" id="playerColumns" aria-hidden="true"></div>
+            <div class="axis-left" id="playerRows" aria-hidden="true"></div>
+            <div id="playerBoard" class="board" role="grid" aria-label="Твоё поле"></div>
+          </div>
+          <div class="board-legend">
+            <span><i class="legend-dot ship"></i>твой корабль</span>
+            <span><i class="legend-dot miss"></i>мимо</span>
+            <span><i class="legend-dot hit"></i>подбит</span>
+          </div>
+        </article>
+      </section>
+
+      <aside class="side-panel">
+        <section class="side-card" aria-labelledby="fleetTitle">
+          <h2 id="fleetTitle">Схема флота</h2>
+          <div id="playerFleet" class="fleet-list"></div>
+          <div class="fleet-divider"></div>
+          <div id="enemyFleet" class="fleet-list"></div>
+        </section>
+        <section class="side-card stats-card" aria-labelledby="statsTitle">
+          <h2 id="statsTitle">Рейтинг этого браузера</h2>
+          <dl class="stats-grid">
+            <div><dt>Победы</dt><dd id="winsStat">0</dd></div>
+            <div><dt>Поражения</dt><dd id="lossesStat">0</dd></div>
+            <div><dt>Всего партий</dt><dd id="gamesStat">0</dd></div>
+            <div><dt>Лучшая победа</dt><dd id="bestStat">—</dd></div>
+          </dl>
+          <p id="learningStatus" class="learning-note">Тактическая память компьютера появится после завершённых партий.</p>
+          <button id="resetStats" class="text-button" type="button">Сбросить статистику</button>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>© <span id="year" data-site-year>2026</span> Владимир Моденов. Все права защищены.</p>
+    <p>Почта: <a href="mailto:hello@modenov.ru">hello@modenov.ru</a></p>
+  </footer>
+
+  <script src="/js/site.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="/js/analytics.js" defer></script>
 </body>
 </html>

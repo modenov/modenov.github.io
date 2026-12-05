@@ -42,6 +42,14 @@
   const giveUpBtn = $('#giveUpBtn');
   const controls = document.querySelector('.controls');
 
+  function setNeedLetter(letter) {
+    needLetter = letter || '';
+    const displayLetter = needLetter ? needLetter.toUpperCase() : '';
+    needLetterEl.textContent = displayLetter || '—';
+    input.placeholder = displayLetter ? `Теперь тебе на ${displayLetter}` : 'Введите город на нужную букву…';
+    input.setAttribute('aria-label', displayLetter ? `Введите город на букву ${displayLetter}` : 'Поле ввода города');
+  }
+
   // ===== Inject UI: online toggle + status =====
   const statusEl = document.createElement('span');
   statusEl.id = 'onlineStatus';
@@ -94,7 +102,7 @@
   highScoreEl.textContent = String(highScore);
 
   // Online cache (localStorage)
-  const cacheKey = 'cityGameOnlineCacheV2';
+  const cacheKey = 'cityGameOnlineCacheV3';
   const cache = (() => {
     try { return JSON.parse(localStorage.getItem(cacheKey) || '{}'); } catch { return {}; }
   })();
@@ -113,7 +121,7 @@
   // dynamic year
   document.getElementById('year').textContent = new Date().getFullYear();
 
-  // ===== Online validation (Wikidata API w/ CORS + Nominatim fallback) =====
+  // ===== Online validation (Wikidata API with CORS) =====
 
   // Allowed instance-of (P31) items on Wikidata
   const WD_ALLOWED = new Set([
@@ -126,9 +134,10 @@
     'Q1093829',  // municipality of Russia
     'Q202435',   // rural locality
     'Q1637706',  // urban settlement of Russia
+    'Q5119',     // capital city
   ]);
 
-  async function fetchJson(url, {timeout=8000} = {}) {
+  async function fetchJson(url, {timeout=2500} = {}) {
     const ctrl = new AbortController();
     const id = setTimeout(() => ctrl.abort(), timeout);
     try {
@@ -147,7 +156,6 @@
     if (!entity) return out;
     const labels = entity.labels || {};
     const aliases = entity.aliases || {};
-    if (labels.ru) out.push(labels.ru.value);
     if (aliases.ru) out.push(...aliases.ru.map(x => x.value));
     if (labels.uk) out.push(labels.uk.value);
     if (aliases.uk) out.push(...aliases.uk.map(x => x.value));
@@ -157,7 +165,7 @@
   async function wikidataValidate(name) {
     try {
       const q = encodeURIComponent(name);
-      const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${q}&language=ru&uselang=ru&type=item&limit=6&origin=*`;
+      const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${q}&language=ru&uselang=ru&type=item&limit=8&origin=*`;
       const s = await fetchJson(searchUrl);
       if (!s || !s.search || !s.search.length) return null;
 
@@ -166,7 +174,7 @@
         const all = [it.label, ...(it.aliases || [])];
         return all.some(str => normEq(str, name));
       });
-      const pool = (exact.length ? exact : s.search).slice(0, 6);
+      const pool = (exact.length ? exact : s.search).slice(0, 8);
       const ids = pool.map(it => it.id).join('|');
 
       // Fetch entities via API (has CORS)
@@ -193,35 +201,7 @@
       }
       return null;
     } catch (e) {
-      return null;
-    }
-  }
-
-  async function nominatimValidate(name) {
-    try {
-      const q = encodeURIComponent(name);
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ru&q=${q}&limit=5&addressdetails=0`;
-      const data = await fetchJson(url, {timeout: 8000});
-      if (!Array.isArray(data) || !data.length) return null;
-      const okTypes = new Set(['city','town','village','municipality','borough','suburb']);
-      for (const item of data) {
-        const t = (item.type || '').toLowerCase();
-        if (!okTypes.has(t)) continue;
-        const disp = (item.display_name || '').split(',')[0].trim();
-        const nm = (item.name || '').trim();
-        if (normEq(disp, name) || normEq(nm, name)) {
-          return { ok: true, display: disp };
-        }
-      }
-      // As a lenient fallback, accept first settlement-like hit
-      const first = data.find(item => new Set(['city','town','village']).has((item.type || '').toLowerCase()));
-      if (first) {
-        const disp = (first.display_name || '').split(',')[0].trim();
-        return { ok: true, display: disp };
-      }
-      return null;
-    } catch (e) {
-      return null;
+      return { networkError: true };
     }
   }
 
@@ -237,16 +217,17 @@
 
   async function validateOnline(name) {
     const n = normalize(name);
-    if (cache[n]) return cache[n];
+    const cached = cache[n];
+    const cacheAge = cached?.checkedAt ? Date.now() - cached.checkedAt : Infinity;
+    if (cached?.ok && cacheAge < 30 * 24 * 60 * 60 * 1000) return cached;
+    if (cached && !cached.ok && cacheAge < 10 * 60 * 1000) return cached;
 
-    // Try Wikidata first, then Nominatim; cap total time
-    const res = await withOverallTimeout((async () => {
-      let r = await wikidataValidate(name);
-      if (!r) r = await nominatimValidate(name);
-      return r;
-    })(), 9000, () => null);
+    // Two lightweight Wikidata requests, capped at five seconds total.
+    const res = await withOverallTimeout(wikidataValidate(name), 5000, () => ({ networkError: true }));
 
-    cache[n] = res || { ok: false };
+    if (res?.networkError) return res;
+
+    cache[n] = { ...(res || { ok: false }), checkedAt: Date.now() };
     saveCache();
     return cache[n];
   }
@@ -257,7 +238,7 @@
     scoreEl.textContent = '0';
     timeLeft = 60;
     timerEl.textContent = '60';
-    needLetterEl.textContent = '—';
+    setNeedLetter('');
     computerCityEl.textContent = '—';
     used = new Set();
     usedDisplay = [];
@@ -333,8 +314,7 @@
     const choice = randomOf(candidates);
     pushUsed(choice);
     computerCityEl.textContent = choice;
-    needLetter = lastSignificantLetter(choice);
-    needLetterEl.textContent = needLetter ? needLetter.toUpperCase() : '—';
+    setNeedLetter(lastSignificantLetter(choice));
     startTimer();
     return choice;
   }
@@ -344,8 +324,7 @@
     const first = randomOf(pool.length ? pool : ['Москва','Париж','Лондон','Берлин']);
     pushUsed(first);
     computerCityEl.textContent = first;
-    needLetter = lastSignificantLetter(first);
-    needLetterEl.textContent = needLetter ? needLetter.toUpperCase() : '—';
+    setNeedLetter(lastSignificantLetter(first));
     startTimer();
   }
 
@@ -392,6 +371,11 @@
         DICT.push(online.display);
         return { ok:true, norm: normalize(online.display), display: online.display };
       }
+      if (online?.networkError) {
+        statusEl.textContent = '⚠ Справочник временно недоступен';
+        setTimeout(() => { if (statusEl.textContent.startsWith('⚠')) statusEl.textContent = ''; }, 2500);
+        return { ok:false, reason:'Не удалось быстро проверить город онлайн. Попробуйте ещё раз или добавьте его в локальный список.' };
+      }
       statusEl.textContent = '✖ Не найдено';
       setTimeout(() => { if (statusEl.textContent.startsWith('✖')) statusEl.textContent = ''; }, 1500);
       return { ok:false, reason:'Такого города не найдено в справочниках.' };
@@ -430,8 +414,7 @@
       // Next: computer turn from last letter of user's city
       stopTimer();
       const nextLetter = lastSignificantLetter(res.display);
-      needLetter = nextLetter;
-      needLetterEl.textContent = needLetter.toUpperCase();
+      setNeedLetter(nextLetter);
       setTimeout(() => {
         const ans = computerTurn(nextLetter);
         if (!ans) return;
